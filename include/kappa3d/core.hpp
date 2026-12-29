@@ -1,6 +1,9 @@
 #pragma once
 
 #include <kappa3d/macro.h>
+#include <kappa3d/util/expected.hpp>
+#include <kappa3d/util/optional.hpp>
+#include <kappa3d/util/vec.hpp>
 
 #include <array>
 #include <memory>
@@ -77,5 +80,10 @@ struct OverloadFn : Fs... {
 
 template<typename... Fs>
 OverloadFn(Fs...) -> OverloadFn<Fs...>;
+
+enum class RendererType {
+  OpenGL4 = 0,
+  Vulkan,
+};
 
 } // namespace k3d

@@ -90,13 +90,12 @@ enum MouseButton : i8 {
 };
 
 enum GamepadButton : i8 {
-  GAMEPAD_BUTTON_NONE = -1,
   GAMEPAD_BUTTON_A = 0,
   GAMEPAD_BUTTON_B = 1,
   GAMEPAD_BUTTON_X = 2,
   GAMEPAD_BUTTON_Y = 3,
   GAMEPAD_BUTTON_LB = 4,
-  GAMEPAD_BUTTON_LR = 5,
+  GAMEPAD_BUTTON_RB = 5,
   GAMEPAD_BUTTON_BACK = 6,
   GAMEPAD_BUTTON_START = 7,
   GAMEPAD_BUTTON_GUIDE = 8,
@@ -108,11 +107,9 @@ enum GamepadButton : i8 {
   GAMEPAD_BUTTON_DPAD_LEFT = 14,
 };
 
-// Not including NONE
 constexpr inline size_t GAMEPAD_BUTTON_COUNT = static_cast<size_t>(GAMEPAD_BUTTON_DPAD_LEFT) + 1;
 
 enum GamepadAxis : i8 {
-  GAMEPAD_AXIS_NONE = -1,
   GAMEPAD_AXIS_LEFT_X = 0,
   GAMEPAD_AXIS_LEFT_Y = 1,
   GAMEPAD_AXIS_RIGHT_X = 2,
@@ -121,7 +118,6 @@ enum GamepadAxis : i8 {
   GAMEPAD_AXIS_RIGHT_TRIGGER = 5,
 };
 
-// Not including NONE
 constexpr inline size_t GAMEPAD_AXIS_COUNT = static_cast<size_t>(GAMEPAD_AXIS_RIGHT_TRIGGER) + 1;
 
 class IDisplayListener {
@@ -143,13 +139,18 @@ struct DisplaySize {
 };
 
 struct DisplayMode {
-  u32 width{1};
-  u32 height{1};
-  bool fullscreen{false};
+  u32 width;
+  u32 height;
+  u32 bpp;
+  u32 freq;
+  bool can_fullscreen;
 };
 
 enum class DisplayError {
   LibaryInitFailed,
+  NoMonitor,
+  WindowCreationFailed,
+  ContextCreationFailed,
 };
 
 template<typename T>
@@ -172,8 +173,8 @@ public:
   static void destroy_library();
   static void* proc_address_func();
 
-  static DisplayExpect<Display> create(const char* title, const DisplayMode& mode,
-                                       IDisplayListener* listener);
+  static DisplayExpect<Display> create(const char* title, u32 width, u32 height, bool fullscreen,
+                                       RendererType renderer, IDisplayListener* listener);
 
 public:
   Display(create_t, DisplayPtr&& impl) noexcept : _impl(std::move(impl)) {}
@@ -196,26 +197,6 @@ public:
 
 private:
   DisplayPtr _impl;
-
-#if 0
-  void* _handle{nullptr};
-  void* _gl_context{nullptr};
-  void* _controller{nullptr};
-  IDisplayListener* _listener{nullptr};
-  DisplayMode _mode{};
-  Array<bool, GAMEPAD_BUTTON_COUNT> _gamepad_buttons{};
-  Array<f32, GAMEPAD_AXIS_COUNT> _gamepad_axes{};
-  f64 _cursor_x{0.0};
-  f64 _cursor_y{0.0};
-  u64 _last_perf_counter{0};
-  i64 _touch_finger{-1};
-  bool _grabbed{false};
-  bool _should_close{false};
-  bool _active{true};
-  bool _touch_active{false};
-  bool _touch_left_pressed{false};
-  bool _gamepad_connected{false};
-#endif
 };
 
 } // namespace k3d
