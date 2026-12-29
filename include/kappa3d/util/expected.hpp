@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace kappa3d {
+namespace k3d {
 
 using std::in_place;
 using std::in_place_t;
@@ -294,7 +294,7 @@ public:
 
   template<typename U, typename... Args>
   constexpr ExpectedStorage(unexpect_t, std::initializer_list<U> il, Args&&... arg) noexcept(
-    std::is_nothrow_constructible_v_v<E, std::initializer_list<U>, Args...>) :
+    std::is_nothrow_constructible_v<E, std::initializer_list<U>, Args...>) :
       _error(il, std::forward<Args>(arg)...), _valid(false) {}
 
   constexpr ExpectedStorage(T&& val) noexcept(std::is_nothrow_move_constructible_v<T>) :
@@ -303,18 +303,18 @@ public:
   constexpr ExpectedStorage(const T& val) noexcept(std::is_nothrow_copy_constructible_v<T>) :
       _value(val), _valid(true) {}
 
-  template<typename U = meta::remove_cv_t<T>>
-  constexpr explicit(!meta::convertible_to<U, T>)
+  template<typename U = std::remove_cv_t<T>>
+  constexpr explicit(!std::convertible_to<U, T>)
     ExpectedStorage(U&& val) noexcept(std::is_nothrow_constructible_v<T, U>) :
       _value(std::forward<U>(val)), _valid(true) {}
 
   template<typename G>
-  constexpr explicit(!meta::convertible_to<const G&, E>) ExpectedStorage(
+  constexpr explicit(!std::convertible_to<const G&, E>) ExpectedStorage(
     const unexpected<G>& unex) noexcept(std::is_nothrow_constructible_v<E, const G&>) :
       _error(unex.error()), _valid(false) {}
 
   template<typename G>
-  constexpr explicit(!meta::convertible_to<G, E>)
+  constexpr explicit(!std::convertible_to<G, E>)
     ExpectedStorage(unexpected<G>&& unex) noexcept(std::is_nothrow_constructible_v<E, G>) :
       _error(std::move(unex).error()), _valid(false) {}
 
@@ -416,17 +416,17 @@ public:
     static_assert(std::is_nothrow_destructible_v<T>, "T has to be nothrow destructible");
     if constexpr (_triv_destr_val && !_triv_destr_err) {
       if (!_valid) {
-        ::ntf::destroy_at(std::addressof(_error));
+        _error.~E();
       }
     } else if constexpr (!_triv_destr_val && _triv_destr_err) {
       if (_valid) {
-        ::ntf::destroy_at(std::addressof(_value));
+        _value.~T();
       }
     } else {
       if (_valid) {
-        ::ntf::destroy_at(std::addressof(_value));
+        _value.~T();
       } else {
-        ::ntf::destroy_at(std::addressof(_error));
+        _error.~E();
       }
     }
   }
@@ -473,7 +473,7 @@ public:
   template<typename U, typename... Args>
   constexpr E& emplace_error(std::initializer_list<U> il, Args&&... args) noexcept(
     std::is_nothrow_constructible_v<E, std::initializer_list<U>, Args...> ||
-    std::is_nothrow_move_constructible_v_v<E>) {
+    std::is_nothrow_move_constructible_v<E>) {
     if (has_value()) {
       expect_rebind_error<true>(_value, _error, il, std::forward<Args>(args)...);
       _valid = false;
@@ -537,12 +537,12 @@ public:
       _error(l, std::forward<Args>(arg)...), _valid(false) {}
 
   template<typename G>
-  constexpr explicit(!meta::convertible_to<const G&, E>) ExpectedStorage(
+  constexpr explicit(!std::convertible_to<const G&, E>) ExpectedStorage(
     const unexpected<G>& unex) noexcept(std::is_nothrow_constructible_v<E, const G&>) :
       _error(unex.error()), _valid(false) {}
 
   template<typename G>
-  constexpr explicit(!meta::convertible_to<G, E>)
+  constexpr explicit(!std::convertible_to<G, E>)
     ExpectedStorage(unexpected<G>&& unex) noexcept(std::is_nothrow_constructible_v<E, G>) :
       _error(std::move(unex).error()), _valid(false) {}
 
@@ -689,13 +689,11 @@ private:
 template<typename T, typename E>
 class Expected;
 
-namespace meta {
-
 template<typename>
-struct expected_check : public false_type {};
+struct expected_check : public std::false_type {};
 
 template<typename T, typename E>
-struct expected_check<Expected<T, E>> : public true_type {};
+struct expected_check<Expected<T, E>> : public std::true_type {};
 
 template<typename T>
 constexpr bool expected_check_v = expected_check<T>::value;
@@ -704,13 +702,13 @@ template<typename T>
 concept expected_type = expected_check_v<T>;
 
 template<typename Exp, typename T>
-struct expected_check_t : public false_type {};
+struct expected_check_t : public std::false_type {};
 
 template<typename T>
-struct expected_check_t<Expected<T, void>, T> : public false_type {};
+struct expected_check_t<Expected<T, void>, T> : public std::false_type {};
 
 template<typename T, typename E>
-struct expected_check_t<Expected<T, E>, T> : public true_type {};
+struct expected_check_t<Expected<T, E>, T> : public std::true_type {};
 
 template<typename Exp, typename T>
 constexpr bool expected_check_t_v = expected_check_t<Exp, T>::value;
@@ -719,13 +717,13 @@ template<typename Exp, typename T>
 concept expected_with_type = expected_check_t_v<Exp, T>;
 
 template<typename Exp, typename E>
-struct expected_check_e : public false_type {};
+struct expected_check_e : public std::false_type {};
 
 template<typename T>
-struct expected_check_e<Expected<T, void>, void> : public false_type {};
+struct expected_check_e<Expected<T, void>, void> : public std::false_type {};
 
 template<typename T, typename E>
-struct expected_check_e<Expected<T, E>, E> : public true_type {};
+struct expected_check_e<Expected<T, E>, E> : public std::true_type {};
 
 template<typename Exp, typename E>
 constexpr bool expected_check_e_v = expected_check_e<Exp, E>::value;
@@ -733,28 +731,16 @@ constexpr bool expected_check_e_v = expected_check_e<Exp, E>::value;
 template<typename Exp, typename E>
 concept expected_with_error = expected_check_e_v<Exp, E>;
 
-template<bool cond, typename T, typename Err>
-struct expected_wrap_if {
-  using type = T;
-};
-
-template<typename T, typename Err>
-struct expected_wrap_if<true, T, Err> {
-  using type = Expected<T, Err>;
-};
-
-} // namespace meta
-
 namespace impl {
 
 template<typename Fn, typename T>
 struct expect_monadic_chain {
-  using type = meta::remove_cvref_t<meta::invoke_result_t<Fn, T>>;
+  using type = std::remove_cvref_t<std::invoke_result_t<Fn, T>>;
 };
 
 template<typename Fn>
 struct expect_monadic_chain<Fn, void> {
-  using type = meta::remove_cvref_t<meta::invoke_result_t<Fn>>;
+  using type = std::remove_cvref_t<std::invoke_result_t<Fn>>;
 };
 
 template<typename Fn, typename T>
@@ -762,12 +748,12 @@ using expect_monadic_chain_t = expect_monadic_chain<Fn, T>::type;
 
 template<typename Fn, typename T>
 struct expect_monadic_transform {
-  using type = meta::remove_cv_t<meta::invoke_result_t<Fn, T>>;
+  using type = std::remove_cv_t<std::invoke_result_t<Fn, T>>;
 };
 
 template<typename Fn>
 struct expect_monadic_transform<Fn, void> {
-  using type = meta::remove_cv_t<meta::invoke_result_t<Fn>>;
+  using type = std::remove_cv_t<std::invoke_result_t<Fn>>;
 };
 
 template<typename Fn, typename T>
@@ -781,10 +767,9 @@ public:
 public:
   template<typename Fn>
   constexpr auto and_then(Fn&& func) & {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_chain_t<Fn, void>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)();
       } else {
@@ -792,8 +777,7 @@ public:
       }
     } else {
       using U = impl::expect_monadic_chain_t<Fn, decltype(this->get())>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)(this->get());
       } else {
@@ -804,10 +788,9 @@ public:
 
   template<typename Fn>
   constexpr auto and_then(Fn&& func) && {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_chain_t<Fn, void>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)();
       } else {
@@ -815,8 +798,7 @@ public:
       }
     } else {
       using U = impl::expect_monadic_chain_t<Fn, decltype(std::move(this->get()))>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)(std::move(this->get()));
       } else {
@@ -827,10 +809,9 @@ public:
 
   template<typename Fn>
   constexpr auto and_then(Fn&& func) const& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_chain_t<Fn, void>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)();
       } else {
@@ -838,8 +819,7 @@ public:
       }
     } else {
       using U = impl::expect_monadic_chain_t<Fn, decltype(this->get())>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)(this->get());
       } else {
@@ -850,10 +830,9 @@ public:
 
   template<typename Fn>
   constexpr auto and_then(Fn&& func) const&& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_chain_t<Fn, void>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)();
       } else {
@@ -861,8 +840,7 @@ public:
       }
     } else {
       using U = impl::expect_monadic_chain_t<Fn, decltype(std::move(this->get()))>;
-      static_assert(meta::expected_with_error<U, E>,
-                    "Fn needs to return an expected with error E");
+      static_assert(expected_with_error<U, E>, "Fn needs to return an expected with error E");
       if (this->has_value()) {
         return std::forward<Fn>(func)(std::move(this->get()));
       } else {
@@ -875,15 +853,13 @@ public:
   template<typename Fn>
   constexpr auto or_else(Fn&& func) & {
     if (this->has_value()) {
-      if constexpr (meta::is_void_v<T>) {
+      if constexpr (std::is_void_v<T>) {
         using G = impl::expect_monadic_chain_t<Fn, void>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place};
       } else {
         using G = impl::expect_monadic_chain_t<Fn, decltype(this->get_error())>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place, this->get()};
       }
     } else {
@@ -894,15 +870,13 @@ public:
   template<typename Fn>
   constexpr auto or_else(Fn&& func) && {
     if (this->has_value()) {
-      if constexpr (meta::is_void_v<T>) {
+      if constexpr (std::is_void_v<T>) {
         using G = impl::expect_monadic_chain_t<Fn, void>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place};
       } else {
         using G = impl::expect_monadic_chain_t<Fn, decltype(std::move(this->get_error()))>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place, std::move(this->get())};
       }
     } else {
@@ -913,15 +887,13 @@ public:
   template<typename F>
   constexpr auto or_else(F&& func) const& {
     if (this->has_value()) {
-      if constexpr (meta::is_void_v<T>) {
+      if constexpr (std::is_void_v<T>) {
         using G = impl::expect_monadic_chain_t<F, void>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place};
       } else {
         using G = impl::expect_monadic_chain_t<F, decltype(this->get_error())>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place, this->get()};
       }
     } else {
@@ -932,15 +904,13 @@ public:
   template<typename Fn>
   constexpr auto or_else(Fn&& func) const&& {
     if (this->has_value()) {
-      if constexpr (meta::is_void_v<T>) {
+      if constexpr (std::is_void_v<T>) {
         using G = impl::expect_monadic_chain_t<Fn, void>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place};
       } else {
         using G = impl::expect_monadic_chain_t<Fn, decltype(std::move(this->get_error()))>;
-        static_assert(meta::expected_with_type<G, T>,
-                      "Fn needs to return an expected with value T");
+        static_assert(expected_with_type<G, T>, "Fn needs to return an expected with value T");
         return G{in_place, std::move(this->get())};
       }
     } else {
@@ -951,12 +921,12 @@ public:
 public:
   template<typename Fn>
   constexpr auto transform(Fn&& func) & {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)();
           return Expected<void, E>{in_place};
         } else {
@@ -967,10 +937,10 @@ public:
       }
     } else {
       using U = impl::expect_monadic_transform_t<Fn, decltype(this->get())>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)(this->get());
           return Expected<void, E>{in_place};
         } else {
@@ -984,12 +954,12 @@ public:
 
   template<typename Fn>
   constexpr auto transform(Fn&& func) && {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)();
           return Expected<void, E>{in_place};
         } else {
@@ -1000,10 +970,10 @@ public:
       }
     } else {
       using U = impl::expect_monadic_transform_t<Fn, decltype(std::move(this->get()))>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)(std::move(this->get()));
           return Expected<void, E>{in_place};
         } else {
@@ -1017,12 +987,12 @@ public:
 
   template<typename Fn>
   constexpr auto transform(Fn&& func) const& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)();
           return Expected<void, E>{in_place};
         } else {
@@ -1033,10 +1003,10 @@ public:
       }
     } else {
       using U = impl::expect_monadic_transform_t<Fn, decltype(this->get())>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)(this->get());
           return Expected<void, E>{in_place};
         } else {
@@ -1050,12 +1020,12 @@ public:
 
   template<typename Fn>
   constexpr auto transform(Fn&& func) const&& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using U = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)();
           return Expected<void, E>{in_place};
         } else {
@@ -1066,10 +1036,10 @@ public:
       }
     } else {
       using U = impl::expect_monadic_transform_t<Fn, decltype(std::move(this->get()))>;
-      static_assert(!meta::is_reference_v<U>, "Fn can't return a reference type");
+      static_assert(!std::is_reference_v<U>, "Fn can't return a reference type");
 
       if (this->has_value()) {
-        if constexpr (meta::is_void_v<U>) {
+        if constexpr (std::is_void_v<U>) {
           std::forward<Fn>(func)(std::move(this->get()));
           return Expected<void, E>{in_place};
         } else {
@@ -1084,10 +1054,10 @@ public:
 public:
   template<typename Fn>
   constexpr auto transform_error(Fn&& func) & {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using G = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<void, G>{in_place};
@@ -1096,8 +1066,8 @@ public:
       }
     } else {
       using G = impl::expect_monadic_transform_t<Fn, decltype(this->get_error())>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<T, G>{in_place, this->get()};
@@ -1109,10 +1079,10 @@ public:
 
   template<typename Fn>
   constexpr auto transform_error(Fn&& func) && {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using G = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<void, G>{in_place};
@@ -1121,8 +1091,8 @@ public:
       }
     } else {
       using G = impl::expect_monadic_transform_t<Fn, decltype(std::move(this->get_error()))>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<T, G>{in_place, std::move(this->get())};
@@ -1134,10 +1104,10 @@ public:
 
   template<typename Fn>
   constexpr auto transform_error(Fn&& func) const& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using G = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<void, G>{in_place};
@@ -1146,8 +1116,8 @@ public:
       }
     } else {
       using G = impl::expect_monadic_transform_t<Fn, decltype(this->get_error())>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<T, G>{in_place, this->get()};
@@ -1159,10 +1129,10 @@ public:
 
   template<typename Fn>
   constexpr auto transform_error(Fn&& func) const&& {
-    if constexpr (meta::is_void_v<T>) {
+    if constexpr (std::is_void_v<T>) {
       using G = impl::expect_monadic_transform_t<Fn, void>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<void, G>{in_place};
@@ -1171,8 +1141,8 @@ public:
       }
     } else {
       using G = impl::expect_monadic_transform_t<Fn, decltype(std::move(this->get_error()))>;
-      static_assert(!meta::is_void_v<G>, "Fn has to return a non void error value");
-      static_assert(!meta::is_reference_v<G>, "Fn can't return a reference type");
+      static_assert(!std::is_void_v<G>, "Fn has to return a non void error value");
+      static_assert(!std::is_reference_v<G>, "Fn can't return a reference type");
 
       if (this->has_value()) {
         return Expected<T, G>{in_place, std::move(this->get())};
@@ -1204,98 +1174,122 @@ public:
   constexpr explicit operator bool() const noexcept { return this->has_value(); }
 
   constexpr const T* operator->() const {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return std::addressof(this->get());
   }
 
   constexpr T* operator->() {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return std::addressof(this->get());
   }
 
   constexpr const T& operator*() const& {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return this->get();
   }
 
   constexpr T& operator*() & {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return this->get();
   }
 
   constexpr const T&& operator*() const&& {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return std::move(this->get());
   }
 
   constexpr T&& operator*() && {
-    NTF_ASSERT(*this, "No object in expected");
+    k3d_assert(*this, "No object in expected");
     return std::move(this->get());
   }
 
 public:
   constexpr const T& value() const& {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(as_const(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::as_const(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
     return this->get();
   }
 
   constexpr T& value() & {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(as_const(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::as_const(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
     return this->get();
   }
 
   constexpr T&& value() && {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(std::move(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::move(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
     return std::move(this->get());
   }
 
   constexpr const T&& value() const&& {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(std::move(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::move(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
     return std::move(this->get());
   }
 
 public:
   constexpr const E& error() const& {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return this->get_error();
   }
 
   constexpr E& error() & {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return this->get_error();
   }
 
   constexpr const E&& error() const&& {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return std::move(this->get_error());
   }
 
   constexpr E&& error() && {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return std::move(this->get_error());
   }
 
 public:
-  template<typename U = meta::remove_cv_t<T>>
-  requires(meta::convertible_to<U, T> && std::copy_constructible<T>)
+  template<typename U = std::remove_cv_t<T>>
+  requires(std::convertible_to<U, T> && std::copy_constructible<T>)
   constexpr T value_or(U&& val) const& {
     return *this ? this->get() : static_cast<T>(std::forward<U>(val));
   }
 
-  template<typename U = meta::remove_cv_t<T>>
-  requires(meta::convertible_to<T, U> && std::move_constructible<T>)
+  template<typename U = std::remove_cv_t<T>>
+  requires(std::convertible_to<T, U> && std::move_constructible<T>)
   constexpr T value_or(U&& val) && {
     return *this ? std::move(this->get()) : static_cast<T>(std::forward<U>(val));
   }
 
   template<typename G = E>
-  requires(meta::convertible_to<E, G> && std::copy_constructible<E>)
+  requires(std::convertible_to<E, G> && std::copy_constructible<E>)
   constexpr E error_or(G&& err) const& {
     return !*this ? this->get_error() : static_cast<E>(std::forward<G>(err));
   }
 
   template<typename G = E>
-  requires(meta::convertible_to<E, G> && std::move_constructible<E>)
+  requires(std::convertible_to<E, G> && std::move_constructible<E>)
   constexpr E error_or(G&& err) && {
     return !*this ? std::move(this->get_error()) : static_cast<E>(std::forward<G>(err));
   }
@@ -1326,43 +1320,55 @@ public:
 
 public:
   constexpr void value() const& {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(as_const(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::as_const(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
   }
 
   constexpr void value() && {
-    NTF_THROW_IF(!*this, BadExpectedAccess<E>(std::move(this->get_error())));
+#ifdef __cpp_exceptions
+    if (!*this) {
+      throw BadExpectedAccess<E>(std::move(this->get_error()));
+    }
+#else
+    k3d_assert(*this, "Thrown BadExpectedAccess")
+#endif
   }
 
 public:
   constexpr const E& error() const& {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return this->get_error();
   }
 
   constexpr E& error() & {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return this->get_error();
   }
 
   constexpr const E&& error() const&& {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return std::move(this->get_error());
   }
 
   constexpr E&& error() && {
-    NTF_ASSERT(!*this, "No error in expected");
+    k3d_assert(!*this, "No error in expected");
     return std::move(this->get_error());
   }
 
 public:
   template<typename G = E>
-  requires(meta::convertible_to<E, G> && std::copy_constructible<E>)
+  requires(std::convertible_to<E, G> && std::copy_constructible<E>)
   constexpr E error_or(G&& err) const& {
     return !*this ? this->get_error() : static_cast<E>(std::forward<G>(err));
   }
 
   template<typename G = E>
-  requires(meta::convertible_to<E, G> && std::move_constructible<E>)
+  requires(std::convertible_to<E, G> && std::move_constructible<E>)
   constexpr E error_or(G&& err) && {
     return !*this ? std::move(this->get_error()) : static_cast<E>(std::forward<G>(err));
   }
@@ -1370,7 +1376,7 @@ public:
 
 template<typename T, typename E, typename U, typename G>
 constexpr bool operator==(const Expected<T, E>& lhs, const Expected<U, G>& rhs)
-requires(!meta::is_void_v<T> && !meta::is_void_v<U>)
+requires(!std::is_void_v<T> && !std::is_void_v<U>)
 {
   return lhs.has_value() != rhs.has_value()
          ? false
@@ -1379,14 +1385,14 @@ requires(!meta::is_void_v<T> && !meta::is_void_v<U>)
 
 template<typename T, typename E, typename G>
 constexpr bool operator==(const Expected<T, E>& lhs, const unexpected<G>& unex)
-requires(!meta::is_void_v<T>)
+requires(!std::is_void_v<T>)
 {
   return !lhs.has_value() && static_cast<bool>(lhs.value() == unex.value());
 }
 
 template<typename T, typename E, typename U>
 constexpr bool operator==(const Expected<T, E>& lhs, const U& val) noexcept
-requires(!meta::is_void_v<T>)
+requires(!std::is_void_v<T>)
 {
   return lhs.has_value() && static_cast<bool>(*lhs == val);
 }
@@ -1403,4 +1409,4 @@ constexpr bool operator==(const Expected<void, E>& lhs, const unexpected<G>& une
   return !lhs.has_value() && static_cast<bool>(lhs.error() == unex.value());
 }
 
-} // namespace kappa3d
+} // namespace k3d

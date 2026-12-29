@@ -3,6 +3,7 @@
 #include <kappa3d/macro.h>
 
 #include <array>
+#include <memory>
 #include <utility>
 
 #define K3D_ENUM_HANDLE(_typename, _null_name, _size_type, _null_value) \
@@ -32,6 +33,9 @@ template<typename T, size_t N>
 using Array = std::array<T, N>;
 
 using std::to_array;
+
+template<typename T, typename Deleter = std::default_delete<T>>
+using Unq = std::unique_ptr<T, Deleter>;
 
 template<typename Fn>
 class DeferFn {

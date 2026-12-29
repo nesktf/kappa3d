@@ -2,44 +2,56 @@
 
 #include <kappa3d/macro.h>
 
+#include <optional>
+
 namespace k3d {
 
+template<typename T>
+using Option = std::optional<T>;
+
+using std::nullopt;
+using std::nullopt_t;
+
 template<typename T, T NullVal>
-class NullInt {
+class OptionInt {
 public:
-  constexpr NullInt() noexcept : _val(NullVal) {}
+  constexpr OptionInt() noexcept : _val(NullVal) {}
 
-  constexpr NullInt(nullopt_t) noexcept : _val(NullVal) {}
+  constexpr OptionInt(nullopt_t) noexcept : _val(NullVal) {}
 
-  constexpr NullInt(T val) noexcept : _val(val) {}
-
-public:
-  constexpr ~NullInt() = default;
-  constexpr NullInt(const NullInt&) = default;
-  constexpr NullInt(NullInt&&) = default;
-  constexpr NullInt& operator=(const NullInt&) = default;
-  constexpr NullInt& operator=(NullInt&&) = default;
+  constexpr OptionInt(T val) noexcept : _val(val) {}
 
 public:
-  constexpr NullInt& operator=(nullopt_t) noexcept {
+  constexpr ~OptionInt() = default;
+  constexpr OptionInt(const OptionInt&) = default;
+  constexpr OptionInt(OptionInt&&) = default;
+  constexpr OptionInt& operator=(const OptionInt&) = default;
+  constexpr OptionInt& operator=(OptionInt&&) = default;
+
+public:
+  constexpr OptionInt& operator=(nullopt_t) noexcept {
     _val = NullVal;
     return *this;
   }
 
   template<typename U = T>
-  requires(!std::is_same_v<std::remove_cvref_t<U>, NullInt>)
-  NullInt& operator=(U&& val) noexcept {
+  requires(!std::is_same_v<std::remove_cvref_t<U>, OptionInt>)
+  OptionInt& operator=(U&& val) noexcept {
     _val = val;
     return *this;
   }
 
-  friend constexpr bool operator==(const NullInt& lhs, const NullInt& rhs) noexcept {
+  friend constexpr bool operator==(const OptionInt& lhs, const OptionInt& rhs) noexcept {
     return lhs._val == rhs._val;
   }
 
-  friend constexpr bool operator==(const NullInt& lhs, T rhs) noexcept { return lhs._val == rhs; }
+  friend constexpr bool operator==(const OptionInt& lhs, T rhs) noexcept {
+    return lhs._val == rhs;
+  }
 
-  friend constexpr bool operator==(T lhs, const NullInt& rhs) noexcept { return lhs == rhs._val; }
+  friend constexpr bool operator==(T lhs, const OptionInt& rhs) noexcept {
+    return lhs == rhs._val;
+  }
 
 public:
   constexpr void reset(T val = NullVal) { _val = val; }
@@ -61,10 +73,10 @@ public:
   constexpr T&& value() && {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
-      throw ntf::BadOptionalAccess();
+      throw std::bad_optional_access();
     }
 #else
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
 #endif
     return std::move(_val);
   }
@@ -72,10 +84,10 @@ public:
   constexpr T&& value() const&& {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
-      throw ntf::BadOptionalAccess();
+      throw std::bad_optional_access();
     }
 #else
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
 #endif
     return std::move(_val);
   }
@@ -83,10 +95,10 @@ public:
   constexpr T& value() & {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
-      throw ntf::BadOptionalAccess();
+      throw std::bad_optional_access();
     }
 #else
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
 #endif
     return _val;
   }
@@ -94,21 +106,21 @@ public:
   constexpr const T& value() const& {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
-      throw ntf::BadOptionalAccess();
+      throw std::bad_optional_access();
     }
 #else
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
 #endif
     return _val;
   }
 
   constexpr T& operator*() {
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
     return _val;
   }
 
   constexpr const T& operator*() const {
-    kawa_assert(_val != NullVal, "Empty NullInt");
+    k3d_assert(_val != NullVal, "Empty OptionInt");
     return _val;
   }
 

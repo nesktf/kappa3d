@@ -29,6 +29,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE kappa3d Catch2::Catch2WithMain)
 
+set_target_properties(${PROJECT_NAME} PROPERTIES
+  LINKER_LANGUAGE CXX
+  CXX_STANDARD 20
+  CXX_EXTENSIONS OFF
+)
+
 if (DEFINED catch2_SOURCE_DIR)
   list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 endif()

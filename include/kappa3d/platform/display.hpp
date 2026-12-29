@@ -148,33 +148,56 @@ struct DisplayMode {
   bool fullscreen{false};
 };
 
+enum class DisplayError {
+  LibaryInitFailed,
+};
+
+template<typename T>
+using DisplayExpect = Expected<T, DisplayError>;
+
 class Display final {
+private:
+  struct Impl;
+
+  struct Deleter {
+    void operator()(Impl* ptr) const noexcept;
+  };
+
+  struct create_t {};
+
+  using DisplayPtr = Unq<Impl, Deleter>;
+
 public:
+  static DisplayExpect<void> init_library();
+  static void destroy_library();
   static void* proc_address_func();
 
-public:
-  Display();
-  ~Display();
-  K3D_NO_COPY(Display);
-  K3D_NO_MOVE(Display);
+  static DisplayExpect<Display> create(const char* title, const DisplayMode& mode,
+                                       IDisplayListener* listener);
 
 public:
-  void init(IDisplayListener* listener, const char* title, const DisplayMode& mode);
-  void destroy();
+  Display(create_t, DisplayPtr&& impl) noexcept : _impl(std::move(impl)) {}
+
+  K3D_ROF_DEFAULT_NO_COPY(Display);
+
+public:
   void poll_events();
   void swap_buffers();
   void set_swap_interval(u32 interval);
-  bool is_active() const;
-  bool should_close() const;
   void close();
-  DisplaySize fb_size() const;
   void set_grabbed(bool grabbed);
-  bool is_grabbed() const;
 
 public:
-  DisplayMode desktop_mode() const { return _mode; }
+  bool is_active() const;
+  bool should_close() const;
+  DisplaySize fb_size() const;
+  bool is_grabbed() const;
+  DisplayMode desktop_mode() const;
 
 private:
+  DisplayPtr _impl;
+
+#if 0
   void* _handle{nullptr};
   void* _gl_context{nullptr};
   void* _controller{nullptr};
@@ -192,6 +215,7 @@ private:
   bool _touch_active{false};
   bool _touch_left_pressed{false};
   bool _gamepad_connected{false};
+#endif
 };
 
 } // namespace k3d

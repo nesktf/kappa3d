@@ -89,12 +89,12 @@ if (KAPPA3D_WINDOW_BACKEND STREQUAL "SDL2")
   pkg_search_module(SDL2 REQUIRED IMPORTED_TARGET sdl2)
   list(APPEND KAPPA3D_LIB_LINK PkgConfig::SDL2)
   list(APPEND KAPPA3D_IMGUI_SOURCES "${KAPPA3D_LIB_DIR}/imgui/backends/imgui_impl_sdl2.cpp")
-  list(APPEND KAPPA3D_LIB_SOURCES "${KAPPA3D_SOURCE_DIR}/render/display_sdl2.cpp")
+  #list(APPEND KAPPA3D_LIB_SOURCES "${KAPPA3D_SOURCE_DIR}/render/display_sdl2.cpp")
 else()
   pkg_search_module(GLFW REQUIRED IMPORTED_TARGET glfw3)
   list(APPEND KAPPA3D_LIB_LINK PkgConfig::GLFW)
   list(APPEND KAPPA3D_IMGUI_SOURCES "${KAPPA3D_LIB_DIR}/imgui/backends/imgui_impl_glfw.cpp")
-  list(APPEND KAPPA3D_LIB_SOURCES "${KAPPA3D_SOURCE_DIR}/render/display_glfw.cpp")
+  #list(APPEND KAPPA3D_LIB_SOURCES "${KAPPA3D_SOURCE_DIR}/render/display_glfw.cpp")
 endif()
 list(APPEND KAPPA3D_LIB_SOURCES ${IMGUI_SOURCES})
 
@@ -108,7 +108,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
   DEBUG_POSTFIX "d"
   LINKER_LANGUAGE CXX
   CXX_STANDARD 20
+  CXX_EXTENSIONS OFF
   EXPORT_NAME kappa3d::kappa3d
+  INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
 if (KAPPA3D_BUILD_TESTS)

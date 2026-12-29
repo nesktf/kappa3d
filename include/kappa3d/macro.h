@@ -86,6 +86,25 @@
 #define k3d_assert(...) \
   K3D_APPLY_VA_ARGS(K3D_JOIN(k3d_assert_, K3D_NARG(__VA_ARGS__)), __VA_ARGS__)
 
+#define K3D_NO_MOVE(_typename)     \
+  _typename(_typename&&) = delete; \
+  _typename& operator=(_typename&&) = delete
+#define K3D_NO_COPY(_typename)          \
+  _typename(const _typename&) = delete; \
+  _typename& operator=(const _typename&) = delete
+#define K3D_DEFAULT_MOVE(_typename)          \
+  _typename(_typename&&) noexcept = default; \
+  _typename& operator=(_typename&&) noexcept = default
+#define K3D_DEFAULT_COPY(_typename)               \
+  _typename(const _typename&) noexcept = default; \
+  _typename& operator=(const _typename&) = default
+#define K3D_ROF_DEFAULT_NO_COPY(_typename) \
+  ~_typename() noexcept = default;         \
+  K3D_NO_COPY(_typename);                  \
+  K3D_DEFAULT_MOVE(_typename);
+
+#define K3D_HANDLE(_typename) typedef struct _typename##_T* _typename
+
 #ifdef __cplusplus
 extern "C" {
 #endif
