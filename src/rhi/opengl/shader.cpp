@@ -1,8 +1,13 @@
 #include "./shader.hpp"
 
+#include "./buffer.hpp"
+#include "./texture.hpp"
+
 #include <kappa3d/util/logger.hpp>
 
 #include <algorithm>
+#include <cstring>
+#include <limits>
 
 #ifndef GL_SHADER_BINARY_FORMAT_SPIR_V
 #define GL_SHADER_BINARY_FORMAT_SPIR_V 0x9551
@@ -13,9 +18,30 @@
 
 namespace k3d::rhi {
 
-GLShaderManager::GLShaderManager(const GLCapabilities& caps,
-                                 PFN_glSpecializeShader specialize_shader) :
-    _caps(caps), _specialize_shader(specialize_shader), _shaders(), _gfx_pips(), _comp_pips() {}
+GLShaderManager::GLShaderManager(const GLCapabilities& caps, GLBufferManager& buffers,
+                                 GLTextureManager& textures) :
+    _caps(caps), _buffers(buffers), _textures(textures), _shaders(), _gfx_pips(), _comp_pips(),
+    _bind_groups(), _bind_group_layouts(), _attrib_cache(), _location_cache(),
+    _bindings_set_cache() {}
+
+GLShaderManager::~GLShaderManager() {
+  for (auto& pipeline : _gfx_pips) {
+    if (pipeline.program != 0) {
+      glDeleteProgram(pipeline.program);
+      pipeline.program = 0;
+    }
+    if (pipeline.vao != 0) {
+      glDeleteVertexArrays(1, &pipeline.vao);
+      pipeline.vao = 0;
+    }
+  }
+  for (auto& pipeline : _comp_pips) {
+    if (pipeline.program != 0) {
+      glDeleteProgram(pipeline.program);
+      pipeline.program = 0;
+    }
+  }
+}
 
 namespace {
 
@@ -38,12 +64,13 @@ DeviceExpect<ShaderHandle> GLShaderManager::create_shader(const ShaderDesc& desc
 
   const bool spirv = is_spirv(desc.bytecode);
   if (spirv) {
-    if (!_caps->has_spirv || desc.bytecode.size() % 4 != 0) {
+    if (!_caps->spirv_loader || desc.bytecode.size() % 4 != 0) {
       return unexpected(DeviceError::Unsupported);
     }
   }
 
   const auto init_shader = [&](ShaderResource& resource) {
+    resource.active = true;
     resource.stage = desc.stage;
     resource.spirv = spirv;
     resource.bytecode.assign(desc.bytecode.begin(), desc.bytecode.end());
@@ -52,11 +79,12 @@ DeviceExpect<ShaderHandle> GLShaderManager::create_shader(const ShaderDesc& desc
   };
 
   const auto it = std::find_if(_shaders.begin(), _shaders.end(),
-                               [](const ShaderResource& shader) { return shader.active; });
+                               [](const auto& shader) { return !shader.active; });
   if (it == _shaders.end()) {
     const u32 idx = static_cast<u32>(_shaders.size());
-    init_shader(_shaders.emplace_back());
-    return pack_handle<ShaderHandle>(idx, 0);
+    auto& shader = _shaders.emplace_back();
+    init_shader(shader);
+    return pack_handle<ShaderHandle>(idx, shader.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_shaders.begin(), it));
     init_shader(*it);
@@ -88,7 +116,7 @@ auto GLShaderManager::find_shader(ShaderHandle shader) noexcept -> ShaderResourc
 
 namespace {
 
-GLenum get_shader_stage(ShaderStage stage) {
+GLenum parse_shader_stage(ShaderStage stage) {
   switch (stage) {
     case ShaderStage::Vertex:
       return GL_VERTEX_SHADER;
@@ -164,7 +192,7 @@ const char* shader_stage_name(ShaderStage stage) {
 
 GLuint create_shader_object(const GLShaderManager::ShaderResource& shader,
                             PFN_glSpecializeShader specialize_shader) {
-  const GLenum stage = get_shader_stage(shader.stage);
+  const auto stage = parse_shader_stage(shader.stage);
   GLuint object = glCreateShader(stage);
   if (object == 0) {
     k3d_error("OpenGL backend: failed to create {} shader object",
@@ -351,7 +379,7 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
     }
   }
 
-  const auto program = create_gfx_program(pipeline_shaders, _specialize_shader);
+  const auto program = create_gfx_program(pipeline_shaders, _caps->spirv_loader);
   if (!program) {
     return unexpected(program.error());
   }
@@ -385,11 +413,12 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
   };
 
   const auto it = std::find_if(_gfx_pips.begin(), _gfx_pips.end(),
-                               [](const GfxPipelineResource& gfx) { return gfx.program != 0; });
+                               [](const auto& gfx) { return gfx.program == 0; });
   if (it == _gfx_pips.end()) {
     const u32 idx = static_cast<u32>(_gfx_pips.size());
-    init_pipeline(_gfx_pips.emplace_back());
-    return pack_handle<GfxPipelineHandle>(idx, 0);
+    auto& pipeline = _gfx_pips.emplace_back();
+    init_pipeline(pipeline);
+    return pack_handle<GfxPipelineHandle>(idx, pipeline.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_gfx_pips.begin(), it));
     init_pipeline(*it);
@@ -438,7 +467,7 @@ DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePi
   if (program == 0) {
     return unexpected(DeviceError::OutOfMemory);
   }
-  const auto object = create_shader_object(*shader, _specialize_shader);
+  const auto object = create_shader_object(*shader, _caps->spirv_loader);
   if (object == 0) {
     glDeleteProgram(program);
     return unexpected(DeviceError::InvalidArgs);
@@ -461,13 +490,13 @@ DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePi
                                        desc.bind_group_layouts.end());
   };
 
-  const auto it =
-    std::find_if(_comp_pips.begin(), _comp_pips.end(),
-                 [](const ComputePipelineResource& gfx) { return gfx.program != 0; });
+  const auto it = std::find_if(_comp_pips.begin(), _comp_pips.end(),
+                               [](const auto& gfx) { return gfx.program == 0; });
   if (it == _comp_pips.end()) {
     const u32 idx = static_cast<u32>(_comp_pips.size());
-    init_pipeline(_comp_pips.emplace_back());
-    return pack_handle<ComputePipelineHandle>(idx, 0);
+    auto& pipeline = _comp_pips.emplace_back();
+    init_pipeline(pipeline);
+    return pack_handle<ComputePipelineHandle>(idx, pipeline.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_comp_pips.begin(), it));
     init_pipeline(*it);
@@ -496,6 +525,232 @@ auto GLShaderManager::find_comp(ComputePipelineHandle gfx) noexcept -> ComputePi
     return nullptr;
   }
   return &comp_pip;
+}
+
+DeviceExpect<BindGroupLayoutHandle>
+GLShaderManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
+  Vec<BindGroupLayout> entries(desc.entries.begin(), desc.entries.end());
+  _bindings_set_cache.clear();
+  for (const auto& entry : entries) {
+    if (!_bindings_set_cache.insert(entry.binding).second) {
+      return unexpected(DeviceError::InvalidArgs);
+    }
+    switch (entry.kind) {
+      case BindGroupKind::UniformBuffer: {
+        if (entry.binding >= static_cast<u32>(_caps->max_uniform_buffer_bindings)) {
+          return unexpected(DeviceError::InvalidArgs);
+        }
+      } break;
+      case BindGroupKind::StorageBuffer: {
+        if (entry.binding >= static_cast<u32>(_caps->max_storage_buffer_bindings)) {
+          return unexpected(DeviceError::InvalidArgs);
+        }
+      } break;
+      case BindGroupKind::SampledTexture:
+        [[fallthrough]];
+      case BindGroupKind::Sampler: {
+        if (entry.binding >= static_cast<u32>(_caps->max_texture_units)) {
+          return unexpected(DeviceError::InvalidArgs);
+        }
+      } break;
+      case BindGroupKind::StorageTexture: {
+        if (entry.binding >= static_cast<u32>(_caps->max_image_units)) {
+          return unexpected(DeviceError::InvalidArgs);
+        }
+      } break;
+    }
+  }
+
+  const auto init_layout = [&](BindGroupLayoutResource& layout) {
+    layout.entries = std::move(entries);
+    layout.active = true;
+  };
+
+  const auto it = std::find_if(_bind_group_layouts.begin(), _bind_group_layouts.end(),
+                               [](const auto& layout) { return !layout.active; });
+  if (it == _bind_group_layouts.end()) {
+    const u32 idx = static_cast<u32>(_bind_group_layouts.size());
+    auto& layout = _bind_group_layouts.emplace_back();
+    init_layout(layout);
+    return pack_handle<BindGroupLayoutHandle>(idx, layout.gen);
+  } else {
+    const u32 idx = static_cast<u32>(std::distance(_bind_group_layouts.begin(), it));
+    init_layout(*it);
+    ++it->gen;
+    return pack_handle<BindGroupLayoutHandle>(idx, it->gen);
+  }
+}
+
+void GLShaderManager::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
+  if (auto* resource = find_layout(layout)) {
+    k3d_assert(!resource->active);
+    resource->active = false;
+    resource->entries.clear();
+  }
+}
+
+auto GLShaderManager::find_layout(BindGroupLayoutHandle layout) noexcept
+  -> BindGroupLayoutResource* {
+  k3d_assert(layout != BIND_GROUP_LAYOUT_HANDLE_NONE);
+  const auto [idx, gen] = unpack_handle(layout);
+  if (idx >= _bind_group_layouts.size()) {
+    return nullptr;
+  }
+  auto& resource = _bind_group_layouts[idx];
+  if (!resource.active || resource.gen != gen) {
+    return nullptr;
+  }
+  return &resource;
+}
+
+namespace {
+
+auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_entry,
+                          GLBufferManager& buffers, GLTextureManager& textures)
+  -> DeviceExpect<GLShaderManager::BindGroupBinding> {
+
+  u64 range = entry.range;
+  Option<BindVariant> handle;
+  switch (layout_entry.kind) {
+    case BindGroupKind::UniformBuffer:
+      [[fallthrough]];
+    case BindGroupKind::StorageBuffer: {
+      const auto* buffer_handle = std::get_if<BufferHandle>(&entry.handle);
+      if (!buffer_handle) {
+        break;
+      }
+      const auto* buffer = buffers.find_buffer(*buffer_handle);
+      if (!buffer) {
+        break;
+      }
+      const u64 buff_range =
+        entry.range == 0 ? buffer->size - std::min(entry.offset, buffer->size) : entry.range;
+      if (entry.offset > buffer->size || buff_range == 0 ||
+          buff_range > buffer->size - entry.offset) {
+        break;
+      }
+      range = buff_range;
+      handle = *buffer_handle;
+    } break;
+    case BindGroupKind::SampledTexture: {
+      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
+      if (!texture_handle) {
+        break;
+      }
+      const auto* texture = textures.find_texture(*texture_handle);
+      if (!texture) {
+        break;
+      }
+      handle = *texture_handle;
+    } break;
+    case BindGroupKind::StorageTexture: {
+      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
+      if (!texture_handle) {
+        break;
+      }
+      const auto* texture = textures.find_texture(*texture_handle);
+      if (!texture) {
+        break;
+      }
+      const auto format_info = GLTexFormatInfo::parse(texture->format);
+      k3d_assert(format_info); // was already parsed on creation
+      if (texture->sample_count > 1 || format_info->compressed) {
+        break;
+      }
+      handle = *texture_handle;
+    } break;
+    case BindGroupKind::Sampler: {
+      const auto* sampler_handle = std::get_if<SamplerHandle>(&entry.handle);
+      if (!sampler_handle || !textures.find_sampler(*sampler_handle)) {
+        break;
+      }
+      handle = *sampler_handle;
+    } break;
+  }
+
+  if (!handle) {
+    return unexpected(DeviceError::InvalidArgs);
+  }
+  return {in_place, entry.binding, layout_entry.kind, *handle, entry.offset, range};
+}
+
+} // namespace
+
+DeviceExpect<BindGroupHandle> GLShaderManager::create_bind_group(const BindGroupDesc& desc) {
+  const auto* layout = find_layout(desc.layout);
+  if (!layout) {
+    return unexpected(DeviceError::InvalidArgs);
+  }
+
+  _bindings_set_cache.clear();
+  Vec<BindGroupBinding> entries;
+  entries.reserve(desc.entries.size());
+  for (const auto& entry : desc.entries) {
+    if (!_bindings_set_cache.insert(entry.binding).second) {
+      return unexpected(DeviceError::InvalidArgs);
+    }
+
+    const auto layout_entry = [&]() -> const BindGroupLayout* {
+      for (const auto& candidate : layout->entries) {
+        if (candidate.binding == entry.binding) {
+          return &candidate;
+        }
+      }
+      return nullptr;
+    }();
+    if (!layout_entry) {
+      return unexpected(DeviceError::InvalidArgs);
+    }
+
+    const auto binding = create_group_binding(entry, *layout_entry, _buffers, _textures);
+    if (!binding) {
+      return unexpected(binding.error());
+    }
+    entries.push_back(*binding);
+  }
+
+  std::sort(entries.begin(), entries.end(),
+            [](const auto& lhs, const auto& rhs) { return lhs.binding < rhs.binding; });
+
+  const auto init_group = [&](BindGroupResource& group) {
+    group.entries = std::move(entries);
+    group.active = true;
+  };
+
+  const auto it = std::find_if(_bind_groups.begin(), _bind_groups.end(),
+                               [](const auto& group) { return !group.active; });
+  if (it == _bind_groups.end()) {
+    const u32 idx = static_cast<u32>(_bind_groups.size());
+    auto& group = _bind_groups.emplace_back();
+    init_group(group);
+    return pack_handle<BindGroupHandle>(idx, group.gen);
+  } else {
+    const u32 idx = static_cast<u32>(std::distance(_bind_groups.begin(), it));
+    init_group(*it);
+    ++it->gen;
+    return pack_handle<BindGroupHandle>(idx, it->gen);
+  }
+}
+
+void GLShaderManager::destroy_bind_group(BindGroupHandle bind) noexcept {
+  if (auto* resource = find_bind_group(bind)) {
+    k3d_assert(!resource->active);
+    resource->active = false;
+    resource->entries.clear();
+  }
+}
+
+auto GLShaderManager::find_bind_group(BindGroupHandle bind) noexcept -> BindGroupResource* {
+  k3d_assert(bind != BIND_GROUP_HANDLE_NONE);
+  const auto [idx, gen] = unpack_handle(bind);
+  if (idx >= _bind_groups.size()) {
+    return nullptr;
+  }
+  auto& resource = _bind_groups[idx];
+  if (!resource.active || resource.gen != gen) {
+    return nullptr;
+  }
+  return &resource;
 }
 
 } // namespace k3d::rhi

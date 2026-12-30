@@ -2,20 +2,16 @@
 
 #include "./common.hpp"
 
-#include <variant>
-
 namespace k3d::rhi {
 
-using PFN_glSpecializeShader = void(APIENTRY*)(GLuint shader, const GLchar* entry_point,
-                                               GLuint specialization_count,
-                                               const GLuint* constant_indices,
-                                               const GLuint* constant_valñues);
+class GLBufferManager;
+class GLTextureManager;
 
 class GLShaderManager {
 public:
   struct ShaderResource {
     bool active = true;
-    u32 gen = 0;
+    u32 gen = 1;
     ShaderStage stage = ShaderStage::Vertex;
     std::string entrypoint;
     Vec<u8> bytecode;
@@ -24,7 +20,7 @@ public:
 
   struct GfxPipelineResource {
     GLuint program = 0;
-    u32 gen = 0;
+    u32 gen = 1;
     GLuint vao = 0;
     u32 vertex_stride = 0;
     PrimitiveTopology topology = PrimitiveTopology::TriangleList;
@@ -37,7 +33,7 @@ public:
 
   struct ComputePipelineResource {
     GLuint program = 0;
-    u32 gen = 0;
+    u32 gen = 1;
     Vec<BindGroupLayoutHandle> bind_group_layouts;
   };
 
@@ -53,25 +49,30 @@ public:
   struct BindGroupBinding {
     u32 binding = 0;
     BindGroupKind kind = BindGroupKind::UniformBuffer;
-    std::variant<BufferHandle, TextureHandle, SamplerHandle> handle;
+    BindVariant handle;
     u64 offset = 0;
     u64 range = 0;
   };
 
   struct BindGroupResource {
     bool active = true;
-    u32 gen = 0;
+    u32 gen = 1;
     Vec<BindGroupBinding> entries;
   };
 
   struct BindGroupLayoutResource {
     bool active = true;
-    u32 gen = 0;
+    u32 gen = 1;
     Vec<BindGroupLayout> entries;
   };
 
 public:
-  GLShaderManager(const GLCapabilities& caps, PFN_glSpecializeShader specialize_shader);
+  GLShaderManager(const GLCapabilities& caps, GLBufferManager& buffers,
+                  GLTextureManager& textures);
+  ~GLShaderManager();
+
+  K3D_NO_COPY(GLShaderManager);
+  K3D_NO_MOVE(GLShaderManager);
 
 public:
   DeviceExpect<ShaderHandle> create_shader(const ShaderDesc& desc);
@@ -86,11 +87,18 @@ public:
   void destroy_comp(ComputePipelineHandle comp) noexcept;
   ComputePipelineResource* find_comp(ComputePipelineHandle gfx) noexcept;
 
+  DeviceExpect<BindGroupLayoutHandle> create_bind_group_layout(const BindGroupLayoutDesc& desc);
+  void destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept;
   BindGroupLayoutResource* find_layout(BindGroupLayoutHandle layout) noexcept;
+
+  DeviceExpect<BindGroupHandle> create_bind_group(const BindGroupDesc& desc);
+  void destroy_bind_group(BindGroupHandle bind) noexcept;
+  BindGroupResource* find_bind_group(BindGroupHandle bind) noexcept;
 
 private:
   Ref<const GLCapabilities> _caps;
-  PFN_glSpecializeShader _specialize_shader;
+  Ref<GLBufferManager> _buffers;
+  Ref<GLTextureManager> _textures;
   Vec<ShaderResource> _shaders;
   Vec<GfxPipelineResource> _gfx_pips;
   Vec<ComputePipelineResource> _comp_pips;
@@ -98,6 +106,7 @@ private:
   Vec<BindGroupLayoutResource> _bind_group_layouts;
   Vec<MappedAttribute> _attrib_cache;
   std::unordered_set<u32> _location_cache;
+  std::unordered_set<u32> _bindings_set_cache;
 };
 
 } // namespace k3d::rhi
