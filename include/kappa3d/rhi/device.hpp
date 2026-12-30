@@ -5,6 +5,7 @@
 #include <kappa3d/util/optional.hpp>
 
 #include <span>
+#include <string_view>
 #include <variant>
 
 namespace k3d::rhi {
@@ -40,6 +41,16 @@ using OptionGfxPipelineHandle = OptionInt<GfxPipelineHandle, GFX_PIPELINE_HANDLE
 
 K3D_ENUM_HANDLE(ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE, u64, 0);
 using OptionComputePipelineHandle = OptionInt<ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE>;
+
+template<typename H>
+H pack_handle(u32 index, u32 gen) {
+  return static_cast<H>(static_cast<u64>(index) << 32 | static_cast<u64>(gen));
+}
+
+template<typename H>
+std::pair<u32, u32> unpack_handle(H handle) {
+  return {static_cast<u32>((handle & 0xFFFFFFFF00000000) >> 32), static_cast<u32>(handle)};
+}
 
 enum class TextureType : u8 {
   Texture2D = 0,
@@ -140,7 +151,7 @@ enum class ShaderStage : u8 {
 struct ShaderDesc {
   ShaderStage stage;
   std::span<const u8> bytecode;
-  const char* entrypoint = "main";
+  std::string_view entrypoint;
 };
 
 enum class VertexFormat : u8 {
@@ -190,9 +201,11 @@ struct BindGroupLayoutDesc {
   std::span<const BindGroupLayout> entries;
 };
 
+using BindVariant = std::variant<BufferHandle, TextureHandle, SamplerHandle>;
+
 struct BindGroup {
   u32 binding;
-  std::variant<BufferHandle, TextureHandle, SamplerHandle> handle;
+  BindVariant handle;
   u64 offset = 0; // for buffers
   u64 range = 0;  // for buffers
 };
@@ -380,6 +393,7 @@ public:
 
 public:
   virtual IRenderDevice& set_pipeline(GfxPipelineHandle gfx) = 0;
+  virtual IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) = 0;
   virtual IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) = 0;
   virtual IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) = 0;
   virtual IRenderDevice& set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) = 0;
