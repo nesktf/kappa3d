@@ -118,4 +118,32 @@ public:
   underlying_t value;
 };
 
+template<typename T>
+class Ref {
+public:
+  Ref(T& obj) noexcept : _ptr(std::addressof(obj)) {}
+
+public:
+  T* get() const { return _ptr; }
+
+public:
+  T& operator*() const {
+    k3d_assert(_ptr);
+    return *_ptr;
+  }
+
+  T* operator->() const {
+    k3d_assert(_ptr);
+    return _ptr;
+  }
+
+  operator T&() const { return **this; }
+
+private:
+  T* _ptr;
+};
+
+template<typename T>
+using NullRef = T*;
+
 } // namespace k3d
