@@ -9,6 +9,11 @@
 
 namespace k3d::rhi {
 
+using PFN_glSpecializeShader = void(APIENTRY*)(GLuint shader, const GLchar* entry_point,
+                                               GLuint specialization_count,
+                                               const GLuint* constant_indices,
+                                               const GLuint* constant_values);
+
 struct GLCapabilities {
   std::unordered_set<std::string> extensions;
   GLint max_texture_size = 0;
@@ -23,7 +28,7 @@ struct GLCapabilities {
   GLint max_color_attachments = 0;
   f32 max_anisotropy = 1.f;
   bool has_anisotropy = false;
-  bool has_spirv = false;
+  PFN_glSpecializeShader spirv_loader = nullptr;
 };
 
 struct GLTexFormatInfo {
