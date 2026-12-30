@@ -239,7 +239,7 @@ DisplayExpect<Display> Display::create(const char* title, u32 width, u32 height,
                          display_mode.height, display_mode.freq);
   }
 
-  auto* ctx = new Display::Impl(win, display_mode);
+  auto* ctx = new Display::Impl(win, display_mode, listener);
   glfwSetWindowUserPointer(win, ctx);
   glfwSetFramebufferSizeCallback(
     win, +[](GLFWwindow* w, int width, int height) {

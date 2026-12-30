@@ -16,8 +16,6 @@ struct Display::Impl {
   SDL_GameController* controller;
   DisplayMode mode;
   IDisplayListener* listener;
-  Array<bool, GAMEPAD_BUTTON_COUNT> gamepad_buttons{};
-  Array<f32, GAMEPAD_AXIS_COUNT> gamepad_axes{};
   f64 cursor_x = 0.0;
   f64 cursor_y = 0.0;
   u64 last_perf_counter = 0;
@@ -27,7 +25,6 @@ struct Display::Impl {
   bool active = true;
   bool touch_active = false;
   bool touch_left_pressed = false;
-  bool gamepad_connected = false;
 };
 
 DisplayExpect<void> Display::init_library() {
@@ -122,9 +119,14 @@ DisplayExpect<Display> Display::create(const char* title, u32 width, u32 height,
 
   DisplayExpect<Display> ret{
     in_place, create_t(),
-    DisplayPtr{new Display::Impl(win, gl_context, controller, display_mode)}};
+    DisplayPtr{new Display::Impl(win, gl_context, controller, display_mode, listener)}};
   ret->poll_events();
   return ret;
+}
+
+void Display::Deleter::operator()(Impl* ptr) const noexcept {
+  SDL_DestroyWindow(ptr->win);
+  delete ptr;
 }
 
 namespace {
