@@ -11,7 +11,23 @@
 
 namespace k3d::rhi {
 
-GLTextureManager::GLTextureManager(const GLCapabilities& caps) : _textures(), _caps(caps) {}
+GLTextureManager::GLTextureManager(const GLCapabilities& caps) :
+    _caps(caps), _textures(), _samplers(), _scratch_buff() {}
+
+GLTextureManager::~GLTextureManager() {
+  for (auto& texture : _textures) {
+    if (texture.id != 0) {
+      glDeleteTextures(1, &texture.id);
+      texture.id = 0;
+    }
+  }
+  for (auto& sampler : _samplers) {
+    if (sampler.id != 0) {
+      glDeleteSamplers(1, &sampler.id);
+      sampler.id = 0;
+    }
+  }
+}
 
 auto GLTexFormatInfo::parse(TextureFormat format) -> Option<GLTexFormatInfo> {
   switch (format) {
@@ -62,6 +78,7 @@ auto GLTexFormatInfo::parse(TextureFormat format) -> Option<GLTexFormatInfo> {
       info->format = GL_RG;
       info->type = GL_HALF_FLOAT;
       info->pixel_size = 4;
+      return info;
     } break;
     case TextureFormat::RGBA16F: {
       Option<GLTexFormatInfo> info{in_place};
@@ -69,6 +86,7 @@ auto GLTexFormatInfo::parse(TextureFormat format) -> Option<GLTexFormatInfo> {
       info->format = GL_RGBA;
       info->type = GL_HALF_FLOAT;
       info->pixel_size = 8;
+      return info;
     } break;
     case TextureFormat::R32F: {
       Option<GLTexFormatInfo> info{in_place};
@@ -295,7 +313,7 @@ DeviceExpect<TextureHandle> GLTextureManager::create_texture(const TextureDesc& 
     const u32 idx = static_cast<u32>(_textures.size());
     auto& tex = _textures.emplace_back();
     init_tex(tex);
-    return pack_handle<TextureHandle>(idx, 0);
+    return pack_handle<TextureHandle>(idx, tex.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_textures.begin(), it));
     init_tex(*it);
@@ -474,11 +492,12 @@ DeviceExpect<void> GLTextureManager::update_texture(TextureHandle handle,
 }
 
 auto GLTextureManager::find_texture(TextureHandle handle) -> TextureResource* {
+  k3d_assert(handle != TEXTURE_HANDLE_NONE);
   const auto [idx, gen] = unpack_handle(handle);
   if (idx >= _textures.size()) {
     return nullptr;
   }
-  if (_textures[idx].gen > gen) {
+  if (_textures[idx].gen != gen) {
     return nullptr;
   }
   if (_textures[idx].id == 0) {
@@ -535,8 +554,9 @@ DeviceExpect<SamplerHandle> GLTextureManager::create_sampler(const SamplerDesc& 
                                [](const SamplerResource& sampler) { return sampler.id == 0; });
   if (it == _samplers.end()) {
     const u32 idx = static_cast<u32>(_samplers.size());
-    auto& tex = _textures.emplace_back(id, 0);
-    return pack_handle<SamplerHandle>(idx, 0);
+    auto& sampler = _samplers.emplace_back();
+    sampler.id = id;
+    return pack_handle<SamplerHandle>(idx, sampler.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_samplers.begin(), it));
     it->id = id;
@@ -553,11 +573,12 @@ void GLTextureManager::destroy_sampler(SamplerHandle sampler) noexcept {
 }
 
 auto GLTextureManager::find_sampler(SamplerHandle handle) -> SamplerResource* {
+  k3d_assert(handle != SAMPLER_HANDLE_NONE);
   const auto [idx, gen] = unpack_handle(handle);
   if (idx >= _samplers.size()) {
     return nullptr;
   }
-  if (_samplers[idx].gen > gen) {
+  if (_samplers[idx].gen != gen) {
     return nullptr;
   }
   if (_samplers[idx].id == 0) {

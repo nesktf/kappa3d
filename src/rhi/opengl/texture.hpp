@@ -1,3 +1,5 @@
+#pragma once
+
 #include "./common.hpp"
 
 namespace k3d::rhi {
@@ -6,7 +8,7 @@ class GLTextureManager {
 public:
   struct TextureResource {
     GLuint id = 0;
-    u32 gen = 0;
+    u32 gen = 1;
     TextureType type = TextureType::Texture2D;
     TextureFormat format = TextureFormat::RGBA8;
     GLenum target = 0;
@@ -25,12 +27,16 @@ public:
 
 public:
   GLTextureManager(const GLCapabilities& caps);
+  ~GLTextureManager();
+
+  K3D_NO_COPY(GLTextureManager);
+  K3D_NO_MOVE(GLTextureManager);
 
 public:
   DeviceExpect<TextureHandle> create_texture(const TextureDesc& desc);
   void destroy_texture(TextureHandle handle) noexcept;
   DeviceExpect<void> update_texture(TextureHandle handle, const TextureRegion& region,
-                                    const void* data, u32 row_ptich);
+                                    const void* data, u32 row_pitch);
   TextureResource* find_texture(TextureHandle handle);
 
   DeviceExpect<SamplerHandle> create_sampler(const SamplerDesc& desc);
@@ -38,9 +44,9 @@ public:
   SamplerResource* find_sampler(SamplerHandle handle);
 
 private:
+  Ref<const GLCapabilities> _caps;
   Vec<TextureResource> _textures;
   Vec<SamplerResource> _samplers;
-  Ref<const GLCapabilities> _caps;
   Vec<u8> _scratch_buff;
 };
 
