@@ -51,6 +51,7 @@ public:
 
 public:
   IRenderDevice& set_pipeline(GfxPipelineHandle gfx) override;
+  IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) override;
   IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) override;
   IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) override;
   IRenderDevice& set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) override;

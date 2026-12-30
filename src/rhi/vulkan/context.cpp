@@ -120,6 +120,11 @@ IRenderDevice& VulkanContext::set_pipeline(GfxPipelineHandle gfx) {
   return *this;
 }
 
+IRenderDevice& VulkanContext::set_compute_pipeline(ComputePipelineHandle comp) {
+  K3D_UNUSED(comp);
+  return *this;
+}
+
 IRenderDevice& VulkanContext::set_bind_group(u32 slot, BindGroupHandle group) {
   K3D_UNUSED(slot);
   K3D_UNUSED(group);
