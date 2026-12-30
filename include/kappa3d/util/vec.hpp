@@ -3,9 +3,14 @@
 #include <kappa3d/macro.h>
 
 #include <cstring>
+#include <memory>
 #include <stdexcept>
+#include <vector>
 
 namespace k3d {
+
+template<typename T, typename Alloc = std::allocator<T>>
+using Vec = std::vector<T, Alloc>;
 
 template<typename T, size_t N>
 class InlineVec {
@@ -538,7 +543,7 @@ public:
       reserve(new_size);
       for (size_t i = _size; i < new_size; ++i) {
         if constexpr (std::is_trivially_copyable_v<T>) {
-          std::memcpy(_data + i, addressof(val), sizeof(T));
+          std::memcpy(_data + i, std::addressof(val), sizeof(T));
         } else {
           K3D_PNEW(_data + i) T(val);
         }
@@ -552,7 +557,7 @@ public:
       reserve(_capacity * 2);
     }
     if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memcpy(_data + _size, addressof(val), sizeof(T));
+      std::memcpy(_data + _size, std::addressof(val), sizeof(T));
     } else {
       K3D_PNEW(_data + _size) T(val);
     }
@@ -564,7 +569,7 @@ public:
       reserve(_capacity * 2);
     }
     if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memcpy(_data + _size, addressof(val), sizeof(T));
+      std::memcpy(_data + _size, std::addressof(val), sizeof(T));
     } else {
       K3D_PNEW(_data + _size) T(std::move(val));
     }
