@@ -28,6 +28,8 @@ project(kappa3d VERSION ${KAPPA3D_VER} LANGUAGES C CXX)
 
 set(KAPPA3D_SOURCES
   "${KAPPA3D_SOURCE_DIR}/core.cpp"
+  "${KAPPA3D_SOURCE_DIR}/rhi/opengl.cpp"
+  "${KAPPA3D_SOURCE_DIR}/rhi/vulkan/context.cpp"
 )
 list(APPEND KAPPA3D_INCLUDE ${KAPPA3D_INCLUDE_DIR})
 

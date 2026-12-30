@@ -81,9 +81,41 @@ struct OverloadFn : Fs... {
 template<typename... Fs>
 OverloadFn(Fs...) -> OverloadFn<Fs...>;
 
-enum class RendererType {
+enum class RendererBackend {
   OpenGL4 = 0,
   Vulkan,
+};
+
+template<typename E>
+class BitFlags {
+public:
+  using underlying_t = std::underlying_type_t<E>;
+
+public:
+  constexpr BitFlags() noexcept : value() {}
+
+  constexpr BitFlags(underlying_t val) noexcept : value(val) {}
+
+public:
+  constexpr BitFlags& set_flag(E val, bool flag = true) noexcept {
+    if (flag) {
+      value |= static_cast<underlying_t>(val);
+    } else {
+      value &= ~static_cast<underlying_t>(val);
+    }
+    return *this;
+  }
+
+  constexpr bool get_flag(E val) const noexcept {
+    return (value & static_cast<underlying_t>(val));
+  }
+
+public:
+  constexpr bool operator==(const BitFlags&) const noexcept = default;
+  constexpr auto operator<=>(const BitFlags&) const noexcept = default;
+
+public:
+  underlying_t value;
 };
 
 } // namespace k3d

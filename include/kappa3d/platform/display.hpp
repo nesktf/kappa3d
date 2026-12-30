@@ -174,7 +174,7 @@ public:
   static void* proc_address_func();
 
   static DisplayExpect<Display> create(const char* title, u32 width, u32 height, bool fullscreen,
-                                       RendererType renderer, IDisplayListener* listener);
+                                       RendererBackend renderer, IDisplayListener* listener);
 
 public:
   Display(create_t, DisplayPtr&& impl) noexcept : _impl(std::move(impl)) {}

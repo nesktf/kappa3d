@@ -65,7 +65,7 @@ SDL_GameController* connected_controller() {
 } // namespace
 
 DisplayExpect<Display> Display::create(const char* title, u32 width, u32 height, bool fullscreen,
-                                       RendererType renderer, IDisplayListener* listener) {
+                                       RendererBackend renderer, IDisplayListener* listener) {
   K3D_UNUSED(renderer); // TODO: create context based on this
 
   DisplayMode display_mode;
