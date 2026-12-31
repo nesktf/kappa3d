@@ -1,12 +1,13 @@
 #pragma once
 
-#include "./common.hpp"
 #include "../../internal.hpp"
+#include "./common.hpp"
 
 namespace k3d::rhi {
 
 class GLBufferManager;
 class GLTextureManager;
+class GLBindingManager;
 
 class GLShaderManager {
 public:
@@ -47,29 +48,9 @@ public:
     u32 bytes = 0;
   };
 
-  struct BindGroupBinding {
-    u32 binding = 0;
-    BindGroupKind kind = BindGroupKind::UniformBuffer;
-    BindVariant handle;
-    u64 offset = 0;
-    u64 range = 0;
-  };
-
-  struct BindGroupResource {
-    bool active = true;
-    u32 gen = 1;
-    Vec<BindGroupBinding> entries;
-  };
-
-  struct BindGroupLayoutResource {
-    bool active = true;
-    u32 gen = 1;
-    Vec<BindGroupLayout> entries;
-  };
-
 public:
   GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps, GLBufferManager& buffers,
-                  GLTextureManager& textures);
+                  GLTextureManager& textures, GLBindingManager& binds);
   ~GLShaderManager();
 
   K3D_NO_COPY(GLShaderManager);
@@ -88,27 +69,17 @@ public:
   void destroy_comp(ComputePipelineHandle comp) noexcept;
   ComputePipelineResource* find_comp(ComputePipelineHandle gfx) noexcept;
 
-  DeviceExpect<BindGroupLayoutHandle> create_bind_group_layout(const BindGroupLayoutDesc& desc);
-  void destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept;
-  BindGroupLayoutResource* find_layout(BindGroupLayoutHandle layout) noexcept;
-
-  DeviceExpect<BindGroupHandle> create_bind_group(const BindGroupDesc& desc);
-  void destroy_bind_group(BindGroupHandle bind) noexcept;
-  BindGroupResource* find_bind_group(BindGroupHandle bind) noexcept;
-
 private:
   NullRef<ILogger> logger;
   Ref<const GLCapabilities> _caps;
   Ref<GLBufferManager> _buffers;
   Ref<GLTextureManager> _textures;
+  Ref<GLBindingManager> _binds;
   Vec<ShaderResource> _shaders;
   Vec<GfxPipelineResource> _gfx_pips;
   Vec<ComputePipelineResource> _comp_pips;
-  Vec<BindGroupResource> _bind_groups;
-  Vec<BindGroupLayoutResource> _bind_group_layouts;
   Vec<MappedAttribute> _attrib_cache;
   std::unordered_set<u32> _location_cache;
-  std::unordered_set<u32> _bindings_set_cache;
 };
 
 } // namespace k3d::rhi

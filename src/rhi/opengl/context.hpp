@@ -1,13 +1,32 @@
 #pragma once
 
-#include <kappa3d/rhi/device.hpp>
+#include "./bindings.hpp"
+#include "./buffer.hpp"
+#include "./render_target.hpp"
+#include "./shader.hpp"
+#include "./texture.hpp"
 
 namespace k3d::rhi {
 
-class OpenGLDevice final : public IRenderDevice {
+class OpenGLContext final : public IRenderDevice {
+private:
+  struct create_t {};
+
 public:
-  OpenGLDevice();
-  ~OpenGLDevice() override;
+  using GfxPipelineResource = GLShaderManager::GfxPipelineResource;
+  using ComputePipelineResource = GLShaderManager::ComputePipelineResource;
+  using RenderTargetResource = GLRenderTargetManager::RenderTargetResource;
+
+public:
+  static DeviceExpect<Unq<OpenGLContext>> create(const DeviceDesc& desc);
+
+public:
+  OpenGLContext(create_t, NullRef<ILogger> logger_, GLCapabilities&& caps,
+                RenderTargetResource&& back_buffer, u32 width, u32 height);
+  ~OpenGLContext() override;
+
+  K3D_NO_COPY(OpenGLContext);
+  K3D_NO_MOVE(OpenGLContext);
 
 public:
   DeviceCaps caps() const noexcept override;
@@ -51,9 +70,11 @@ public:
 
 public:
   IRenderDevice& set_pipeline(GfxPipelineHandle gfx) override;
+  IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) override;
   IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) override;
   IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) override;
-  IRenderDevice& set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) override;
+  IRenderDevice& set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+                                  u64 offset) override;
   IRenderDevice& set_viewport(const Viewport& viewport) override;
   IRenderDevice& set_scissor(const Scissor& scissor) override;
   IRenderDevice& set_push_constants(const void* data, size_t size) override;
@@ -71,6 +92,30 @@ public:
                     u32 first_instance) override;
   void draw_indirect(BufferHandle arg_buff, u64 offset, u32 draw_count, u32 stride) override;
   void dispatch_compute(u32 x, u32 y, u32 z) override;
+
+private:
+  void _bind_draw_buffers(const GfxPipelineResource& pipeline);
+  RenderTargetResource* _find_render_target(RenderTargetHandle target);
+
+private:
+  NullRef<ILogger> logger;
+  GLCapabilities _gl_caps;
+  GLTextureManager _textures;
+  GLBufferManager _buffers;
+  GLBindingManager _bindings;
+  GLShaderManager _shaders;
+  GLRenderTargetManager _render_targets;
+  RenderTargetResource _back_buffer;
+  u32 _width;
+  u32 _height;
+  Option<Viewport> _current_viewport;
+  Option<Scissor> _current_scissor;
+  OptionRenderTargetHandle _active_target;
+  OptionGfxPipelineHandle _current_gfx_pipeline;
+  OptionComputePipelineHandle _current_compute_pipeline;
+  bool _push_constants_warned;
+  bool _in_frame;
+  bool _in_render_pass;
 };
 
 } // namespace k3d::rhi

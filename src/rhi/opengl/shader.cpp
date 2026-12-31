@@ -1,5 +1,6 @@
 #include "./shader.hpp"
 
+#include "./bindings.hpp"
 #include "./buffer.hpp"
 #include "./texture.hpp"
 
@@ -19,10 +20,10 @@
 namespace k3d::rhi {
 
 GLShaderManager::GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps,
-                                 GLBufferManager& buffers, GLTextureManager& textures) :
-    logger(logger_), _caps(caps), _buffers(buffers), _textures(textures), _shaders(), _gfx_pips(),
-    _comp_pips(), _bind_groups(), _bind_group_layouts(), _attrib_cache(), _location_cache(),
-    _bindings_set_cache() {}
+                                 GLBufferManager& buffers, GLTextureManager& textures,
+                                 GLBindingManager& binds) :
+    logger(logger_), _caps(caps), _buffers(buffers), _textures(textures), _binds(binds),
+    _shaders(), _gfx_pips(), _comp_pips(), _attrib_cache(), _location_cache() {}
 
 GLShaderManager::~GLShaderManager() {
   for (auto& pipeline : _gfx_pips) {
@@ -376,7 +377,7 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
     }
   }
   for (const auto layout : desc.bind_group_layouts) {
-    if (!find_layout(layout)) {
+    if (!_binds->find_layout(layout)) {
       return unexpected(DeviceError::InvalidArgs);
     }
   }
@@ -460,7 +461,7 @@ DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePi
     return unexpected(DeviceError::InvalidArgs);
   }
   for (const auto layout : desc.bind_group_layouts) {
-    if (!find_layout(layout)) {
+    if (!_binds->find_layout(layout)) {
       return unexpected(DeviceError::InvalidArgs);
     }
   }
@@ -527,232 +528,6 @@ auto GLShaderManager::find_comp(ComputePipelineHandle gfx) noexcept -> ComputePi
     return nullptr;
   }
   return &comp_pip;
-}
-
-DeviceExpect<BindGroupLayoutHandle>
-GLShaderManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
-  Vec<BindGroupLayout> entries(desc.entries.begin(), desc.entries.end());
-  _bindings_set_cache.clear();
-  for (const auto& entry : entries) {
-    if (!_bindings_set_cache.insert(entry.binding).second) {
-      return unexpected(DeviceError::InvalidArgs);
-    }
-    switch (entry.kind) {
-      case BindGroupKind::UniformBuffer: {
-        if (entry.binding >= static_cast<u32>(_caps->max_uniform_buffer_bindings)) {
-          return unexpected(DeviceError::InvalidArgs);
-        }
-      } break;
-      case BindGroupKind::StorageBuffer: {
-        if (entry.binding >= static_cast<u32>(_caps->max_storage_buffer_bindings)) {
-          return unexpected(DeviceError::InvalidArgs);
-        }
-      } break;
-      case BindGroupKind::SampledTexture:
-        [[fallthrough]];
-      case BindGroupKind::Sampler: {
-        if (entry.binding >= static_cast<u32>(_caps->max_texture_units)) {
-          return unexpected(DeviceError::InvalidArgs);
-        }
-      } break;
-      case BindGroupKind::StorageTexture: {
-        if (entry.binding >= static_cast<u32>(_caps->max_image_units)) {
-          return unexpected(DeviceError::InvalidArgs);
-        }
-      } break;
-    }
-  }
-
-  const auto init_layout = [&](BindGroupLayoutResource& layout) {
-    layout.entries = std::move(entries);
-    layout.active = true;
-  };
-
-  const auto it = std::find_if(_bind_group_layouts.begin(), _bind_group_layouts.end(),
-                               [](const auto& layout) { return !layout.active; });
-  if (it == _bind_group_layouts.end()) {
-    const u32 idx = static_cast<u32>(_bind_group_layouts.size());
-    auto& layout = _bind_group_layouts.emplace_back();
-    init_layout(layout);
-    return pack_handle<BindGroupLayoutHandle>(idx, layout.gen);
-  } else {
-    const u32 idx = static_cast<u32>(std::distance(_bind_group_layouts.begin(), it));
-    init_layout(*it);
-    ++it->gen;
-    return pack_handle<BindGroupLayoutHandle>(idx, it->gen);
-  }
-}
-
-void GLShaderManager::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
-  if (auto* resource = find_layout(layout)) {
-    k3d_assert(!resource->active);
-    resource->active = false;
-    resource->entries.clear();
-  }
-}
-
-auto GLShaderManager::find_layout(BindGroupLayoutHandle layout) noexcept
-  -> BindGroupLayoutResource* {
-  k3d_assert(layout != BIND_GROUP_LAYOUT_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(layout);
-  if (idx >= _bind_group_layouts.size()) {
-    return nullptr;
-  }
-  auto& resource = _bind_group_layouts[idx];
-  if (!resource.active || resource.gen != gen) {
-    return nullptr;
-  }
-  return &resource;
-}
-
-namespace {
-
-auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_entry,
-                          GLBufferManager& buffers, GLTextureManager& textures)
-  -> DeviceExpect<GLShaderManager::BindGroupBinding> {
-
-  u64 range = entry.range;
-  Option<BindVariant> handle;
-  switch (layout_entry.kind) {
-    case BindGroupKind::UniformBuffer:
-      [[fallthrough]];
-    case BindGroupKind::StorageBuffer: {
-      const auto* buffer_handle = std::get_if<BufferHandle>(&entry.handle);
-      if (!buffer_handle) {
-        break;
-      }
-      const auto* buffer = buffers.find_buffer(*buffer_handle);
-      if (!buffer) {
-        break;
-      }
-      const u64 buff_range =
-        entry.range == 0 ? buffer->size - std::min(entry.offset, buffer->size) : entry.range;
-      if (entry.offset > buffer->size || buff_range == 0 ||
-          buff_range > buffer->size - entry.offset) {
-        break;
-      }
-      range = buff_range;
-      handle = *buffer_handle;
-    } break;
-    case BindGroupKind::SampledTexture: {
-      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
-      if (!texture_handle) {
-        break;
-      }
-      const auto* texture = textures.find_texture(*texture_handle);
-      if (!texture) {
-        break;
-      }
-      handle = *texture_handle;
-    } break;
-    case BindGroupKind::StorageTexture: {
-      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
-      if (!texture_handle) {
-        break;
-      }
-      const auto* texture = textures.find_texture(*texture_handle);
-      if (!texture) {
-        break;
-      }
-      const auto format_info = GLTexFormatInfo::parse(texture->format);
-      k3d_assert(format_info); // was already parsed on creation
-      if (texture->sample_count > 1 || format_info->compressed) {
-        break;
-      }
-      handle = *texture_handle;
-    } break;
-    case BindGroupKind::Sampler: {
-      const auto* sampler_handle = std::get_if<SamplerHandle>(&entry.handle);
-      if (!sampler_handle || !textures.find_sampler(*sampler_handle)) {
-        break;
-      }
-      handle = *sampler_handle;
-    } break;
-  }
-
-  if (!handle) {
-    return unexpected(DeviceError::InvalidArgs);
-  }
-  return {in_place, entry.binding, layout_entry.kind, *handle, entry.offset, range};
-}
-
-} // namespace
-
-DeviceExpect<BindGroupHandle> GLShaderManager::create_bind_group(const BindGroupDesc& desc) {
-  const auto* layout = find_layout(desc.layout);
-  if (!layout) {
-    return unexpected(DeviceError::InvalidArgs);
-  }
-
-  _bindings_set_cache.clear();
-  Vec<BindGroupBinding> entries;
-  entries.reserve(desc.entries.size());
-  for (const auto& entry : desc.entries) {
-    if (!_bindings_set_cache.insert(entry.binding).second) {
-      return unexpected(DeviceError::InvalidArgs);
-    }
-
-    const auto layout_entry = [&]() -> const BindGroupLayout* {
-      for (const auto& candidate : layout->entries) {
-        if (candidate.binding == entry.binding) {
-          return &candidate;
-        }
-      }
-      return nullptr;
-    }();
-    if (!layout_entry) {
-      return unexpected(DeviceError::InvalidArgs);
-    }
-
-    const auto binding = create_group_binding(entry, *layout_entry, _buffers, _textures);
-    if (!binding) {
-      return unexpected(binding.error());
-    }
-    entries.push_back(*binding);
-  }
-
-  std::sort(entries.begin(), entries.end(),
-            [](const auto& lhs, const auto& rhs) { return lhs.binding < rhs.binding; });
-
-  const auto init_group = [&](BindGroupResource& group) {
-    group.entries = std::move(entries);
-    group.active = true;
-  };
-
-  const auto it = std::find_if(_bind_groups.begin(), _bind_groups.end(),
-                               [](const auto& group) { return !group.active; });
-  if (it == _bind_groups.end()) {
-    const u32 idx = static_cast<u32>(_bind_groups.size());
-    auto& group = _bind_groups.emplace_back();
-    init_group(group);
-    return pack_handle<BindGroupHandle>(idx, group.gen);
-  } else {
-    const u32 idx = static_cast<u32>(std::distance(_bind_groups.begin(), it));
-    init_group(*it);
-    ++it->gen;
-    return pack_handle<BindGroupHandle>(idx, it->gen);
-  }
-}
-
-void GLShaderManager::destroy_bind_group(BindGroupHandle bind) noexcept {
-  if (auto* resource = find_bind_group(bind)) {
-    k3d_assert(!resource->active);
-    resource->active = false;
-    resource->entries.clear();
-  }
-}
-
-auto GLShaderManager::find_bind_group(BindGroupHandle bind) noexcept -> BindGroupResource* {
-  k3d_assert(bind != BIND_GROUP_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(bind);
-  if (idx >= _bind_groups.size()) {
-    return nullptr;
-  }
-  auto& resource = _bind_groups[idx];
-  if (!resource.active || resource.gen != gen) {
-    return nullptr;
-  }
-  return &resource;
 }
 
 } // namespace k3d::rhi

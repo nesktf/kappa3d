@@ -403,7 +403,8 @@ public:
   virtual IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) = 0;
   virtual IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) = 0;
   virtual IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) = 0;
-  virtual IRenderDevice& set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) = 0;
+  virtual IRenderDevice& set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+                                          u64 offset) = 0;
   virtual IRenderDevice& set_viewport(const Viewport& viewport) = 0;
   virtual IRenderDevice& set_scissor(const Scissor& scissor) = 0;
   virtual IRenderDevice& set_push_constants(const void* data, size_t size) = 0;

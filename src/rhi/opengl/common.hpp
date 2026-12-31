@@ -16,6 +16,7 @@ using PFN_glSpecializeShader = void(APIENTRY*)(GLuint shader, const GLchar* entr
 
 struct GLCapabilities {
   std::unordered_set<std::string> extensions;
+  PFN_glSpecializeShader spirv_loader = nullptr;
   GLint max_texture_size = 0;
   GLint max_vertex_attribs = 0;
   GLint max_vertex_bindings = 0;
@@ -28,7 +29,7 @@ struct GLCapabilities {
   GLint max_color_attachments = 0;
   f32 max_anisotropy = 1.f;
   bool has_anisotropy = false;
-  PFN_glSpecializeShader spirv_loader = nullptr;
+  bool debug_callback_installed = false;
 };
 
 struct GLTexFormatInfo {
