@@ -14,8 +14,8 @@ const char* trim_src_folder(const char* file) {
 
 extern "C" {
 
-K3D_NORETURN void ka__panic_handler(const char* file, const char* func, int line,
-                                    const char* msg) {
+K3D_NORETURN void k3d__panic_handler(const char* file, const char* func, int line,
+                                     const char* msg) {
   if (s_panic_func) {
     s_panic_func(trim_src_folder(file), func, line, msg);
   } else {
