@@ -9,6 +9,7 @@ set(KAPPA3D_VER "${KAPPA3D_VER_MAJ}.${KAPPA3D_VER_MIN}.${KAPPA3D_VER_REV}")
 
 option(KAPPA3D_SHARED_BUILD "Shared object build" OFF)
 option(KAPPA3D_BUILD_TESTS "Build tests" ON)
+option(KAPPA3D_BUILD_EXAMPLES "Build examples" ON)
 option(KAPPA3D_ENABLE_VULKAN "Enable Vulkan backend" ON)
 option(KAPPA3D_ENABLE_GL "Enable OpenGL backend" ON)
 
@@ -135,4 +136,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 if (KAPPA3D_BUILD_TESTS)
   message(STATUS "kappa3d: Building tests")
   add_subdirectory("${KAPPA3D_DIR}/test")
+endif()
+
+if (KAPPA3D_BUILD_EXAMPLES)
+  message(STATUS "kappa3d: Building examples")
+  add_subdirectory("${KAPPA3D_DIR}/examples")
 endif()
