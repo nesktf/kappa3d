@@ -264,9 +264,9 @@ int run_example(k3d::FileLogger& logger) {
     .blend = k3d::BlendMode::None,
     .depth_test =
       k3d::DepthOpts{
-        .depth_compare = k3d::CompareOp::Less,
-        .depth_format = k3d::TextureFormat::D24S8,
-        .depth_write = true,
+        .compare_op = k3d::CompareOp::Less,
+        .format = k3d::TextureFormat::D24S8,
+        .write = true,
       },
   });
   if (!pipeline) {

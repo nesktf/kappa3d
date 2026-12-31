@@ -251,9 +251,9 @@ struct GfxShaders {
 };
 
 struct DepthOpts {
-  CompareOp depth_compare;
-  TextureFormat depth_format = TextureFormat::D24S8;
-  bool depth_write = true;
+  CompareOp compare_op;
+  TextureFormat format = TextureFormat::D24S8;
+  bool write = true;
 };
 
 struct GfxPipelineDesc {

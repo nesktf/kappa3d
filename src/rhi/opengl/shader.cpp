@@ -368,7 +368,7 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
     }
   }
   if (desc.depth_test) {
-    const auto info = GLTexFormatInfo::parse(desc.depth_test->depth_format);
+    const auto info = GLTexFormatInfo::parse(desc.depth_test->format);
     if (!info || !info->depth) {
       return unexpected(DeviceError::InvalidArgs);
     }

@@ -337,10 +337,10 @@ IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
       if (!target->depth_format) {
         k3d_error("OpenGL backend: pipeline expects depth testing but the render target has no "
                   "depth attachment");
-      } else if (*target->depth_format != pipeline->depth_test->depth_format) {
+      } else if (*target->depth_format != pipeline->depth_test->format) {
         k3d_warn("OpenGL backend: pipeline depth format {} does not match render target depth "
                  "format {}",
-                 static_cast<u32>(pipeline->depth_test->depth_format),
+                 static_cast<u32>(pipeline->depth_test->format),
                  static_cast<u32>(*target->depth_format));
       }
     }
@@ -348,8 +348,8 @@ IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
 
   if (pipeline->depth_test) {
     glEnable(GL_DEPTH_TEST);
-    glDepthFunc(parse_compare_op(pipeline->depth_test->depth_compare));
-    glDepthMask(pipeline->depth_test->depth_write ? GL_TRUE : GL_FALSE);
+    glDepthFunc(parse_compare_op(pipeline->depth_test->compare_op));
+    glDepthMask(pipeline->depth_test->write ? GL_TRUE : GL_FALSE);
   } else {
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
