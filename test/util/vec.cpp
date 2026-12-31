@@ -1,9 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_templated.hpp>
 
-#include <kappa3d/util/vec.hpp>
-
-#include <vector>
+#include "vec.hpp"
 
 using namespace k3d;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../internal.hpp"
 #include <kappa3d/rhi/device.hpp>
 
 #include <glad/glad.h>

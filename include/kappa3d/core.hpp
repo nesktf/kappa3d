@@ -3,7 +3,6 @@
 #include <kappa3d/macro.h>
 #include <kappa3d/util/expected.hpp>
 #include <kappa3d/util/optional.hpp>
-#include <kappa3d/util/vec.hpp>
 
 #include <array>
 #include <memory>
@@ -164,8 +163,11 @@ public:
 
 public:
   constexpr NullRef() noexcept : _ptr() {}
+
   constexpr NullRef(std::nullptr_t) noexcept : _ptr() {}
+
   constexpr NullRef(T* ptr) noexcept : _ptr(ptr) {}
+
   constexpr NullRef(T& ref) noexcept : _ptr(std::addressof(ref)) {}
 
 public:
