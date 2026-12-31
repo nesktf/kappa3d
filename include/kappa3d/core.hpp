@@ -15,6 +15,8 @@
 
 namespace k3d {
 
+namespace numdefs {
+
 using i8 = int8_t;
 using i16 = int16_t;
 using i32 = int32_t;
@@ -30,6 +32,10 @@ static_assert(sizeof(f32) == 4);
 
 using f64 = double;
 static_assert(sizeof(f64) == 8);
+
+} // namespace numdefs
+
+using namespace numdefs;
 
 template<typename T, size_t N>
 using Array = std::array<T, N>;
