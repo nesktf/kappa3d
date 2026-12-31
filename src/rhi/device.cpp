@@ -1,5 +1,4 @@
 #include <kappa3d/rhi/device.hpp>
-#include <kappa3d/util/logger.hpp>
 
 #if defined(KAPPA3D_ENABLE_GL)
 #include "./opengl/context.hpp"
@@ -8,7 +7,6 @@
 namespace k3d::rhi {
 
 DeviceExpect<Unq<IRenderDevice>> IRenderDevice::create_device(const DeviceDesc& desc) {
-  auto logger = desc.logger;
   switch (desc.backend) {
     case RendererBackend::OpenGL4: {
 #if defined(KAPPA3D_ENABLE_GL)

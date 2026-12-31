@@ -22,7 +22,7 @@ public:
 
   struct SamplerResource {
     GLuint id = 0;
-    u32 gen = 0;
+    u32 gen = 1;
   };
 
 public:

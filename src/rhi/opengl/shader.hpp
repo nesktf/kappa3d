@@ -1,12 +1,9 @@
 #pragma once
 
-#include "../../internal.hpp"
 #include "./common.hpp"
 
 namespace k3d::rhi {
 
-class GLBufferManager;
-class GLTextureManager;
 class GLBindingManager;
 
 class GLShaderManager {
@@ -49,8 +46,7 @@ public:
   };
 
 public:
-  GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps, GLBufferManager& buffers,
-                  GLTextureManager& textures, GLBindingManager& binds);
+  GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps, GLBindingManager& binds);
   ~GLShaderManager();
 
   K3D_NO_COPY(GLShaderManager);
@@ -72,8 +68,6 @@ public:
 private:
   NullRef<ILogger> logger;
   Ref<const GLCapabilities> _caps;
-  Ref<GLBufferManager> _buffers;
-  Ref<GLTextureManager> _textures;
   Ref<GLBindingManager> _binds;
   Vec<ShaderResource> _shaders;
   Vec<GfxPipelineResource> _gfx_pips;

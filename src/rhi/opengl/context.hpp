@@ -94,7 +94,6 @@ public:
   void dispatch_compute(u32 x, u32 y, u32 z) override;
 
 private:
-  void _bind_draw_buffers(const GfxPipelineResource& pipeline);
   RenderTargetResource* _find_render_target(RenderTargetHandle target);
 
 private:

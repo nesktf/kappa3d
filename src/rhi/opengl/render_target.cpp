@@ -120,7 +120,8 @@ GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
 
   const auto attach_texture = [&](GLenum attachment, const TextureResource& texture) {
     if (texture.type == TextureType::Texture2D) {
-      const auto target = texture.sample_count > 1 ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
+      const GLenum target =
+        texture.sample_count > 1 ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, target, texture.id, 0);
     } else if (texture.type == TextureType::Cube) {
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
@@ -131,11 +132,11 @@ GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
   };
 
   for (size_t i = 0; i < target->color_textures.size(); ++i) {
-    attach_texture(GL_COLOR_ATTACHMENT0 + i, *target->color_textures[i]);
+    attach_texture(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(i), *target->color_textures[i]);
   }
   if (target->depth_texture) {
     const auto depth_info = GLTexFormatInfo::parse(target->depth_texture->format);
-    const auto attachment =
+    const GLenum attachment =
       depth_info->stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT;
     attach_texture(attachment, *target->depth_texture);
   }

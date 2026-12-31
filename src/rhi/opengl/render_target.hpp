@@ -10,7 +10,7 @@ class GLRenderTargetManager {
 public:
   struct RenderTargetResource {
     GLuint id = 0;
-    u32 gen = 0;
+    u32 gen = 1;
     Vec<TextureFormat> color_formats;
     Option<TextureFormat> depth_format;
     u32 width = 0;

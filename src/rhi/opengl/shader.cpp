@@ -1,10 +1,8 @@
 #include "./shader.hpp"
 
 #include "./bindings.hpp"
-#include "./buffer.hpp"
-#include "./texture.hpp"
 
-#include <kappa3d/util/logger.hpp>
+#include "../../internal.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -20,10 +18,9 @@
 namespace k3d::rhi {
 
 GLShaderManager::GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps,
-                                 GLBufferManager& buffers, GLTextureManager& textures,
                                  GLBindingManager& binds) :
-    logger(logger_), _caps(caps), _buffers(buffers), _textures(textures), _binds(binds),
-    _shaders(), _gfx_pips(), _comp_pips(), _attrib_cache(), _location_cache() {}
+    logger(logger_), _caps(caps), _binds(binds), _shaders(), _gfx_pips(), _comp_pips(),
+    _attrib_cache(), _location_cache() {}
 
 GLShaderManager::~GLShaderManager() {
   for (auto& pipeline : _gfx_pips) {

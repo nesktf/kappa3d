@@ -13,7 +13,7 @@ public:
   static constexpr u32 MAX_BIND_GROUPS = 4;
 
   struct VertexBufferBinding {
-    BufferHandle buffer;
+    OptionBufferHandle buffer;
     u64 offset;
   };
 
@@ -52,7 +52,8 @@ public:
   using GfxPipelineResource = GLShaderManager::GfxPipelineResource;
 
 public:
-  GLBindingManager(NullRef<ILogger> logger_, const GLCapabilities& caps);
+  GLBindingManager(NullRef<ILogger> logger_, const GLCapabilities& caps, GLBufferManager& buffers,
+                   GLTextureManager& textures);
 
 public:
   DeviceExpect<BindGroupLayoutHandle> create_bind_group_layout(const BindGroupLayoutDesc& desc);

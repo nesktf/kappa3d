@@ -89,7 +89,7 @@ void APIENTRY debug_message_callback(GLenum source, GLenum type, GLuint id, GLen
 OpenGLContext::OpenGLContext(create_t, NullRef<ILogger> logger_, GLCapabilities&& caps,
                              RenderTargetResource&& back_buffer, u32 width, u32 height) :
     logger(logger_), _gl_caps(std::move(caps)), _textures(_gl_caps), _buffers(_gl_caps),
-    _bindings(logger_, _gl_caps), _shaders(logger_, _gl_caps, _buffers, _textures, _bindings),
+    _bindings(logger_, _gl_caps, _buffers, _textures), _shaders(logger_, _gl_caps, _bindings),
     _render_targets(_gl_caps, _textures), _back_buffer(std::move(back_buffer)), _width(width),
     _height(height), _current_viewport(), _current_scissor(), _active_target(),
     _current_gfx_pipeline(), _current_compute_pipeline(), _push_constants_warned(false),
@@ -303,7 +303,7 @@ auto OpenGLContext::_find_render_target(RenderTargetHandle target) -> RenderTarg
   if (target == BACK_BUFFER_HANDLE) {
     return &_back_buffer;
   }
-  return _render_targets.find_target(*_active_target);
+  return _render_targets.find_target(target);
 }
 
 IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
@@ -315,35 +315,33 @@ IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
   glUseProgram(pipeline->program);
   glBindVertexArray(pipeline->vao);
   _current_gfx_pipeline = gfx;
-  if (!_in_render_pass) {
-    return *this;
-  }
+  if (_in_render_pass) {
+    const auto target = _find_render_target(_active_target.value_or(BACK_BUFFER_HANDLE));
+    k3d_assert(target);
 
-  const auto target = _find_render_target(_active_target.value_or(BACK_BUFFER_HANDLE));
-  k3d_assert(target);
-
-  if (pipeline->color_formats.size() != target->color_formats.size()) {
-    k3d_error("OpenGL backend: pipeline has {} color attachment(s), render pass has {}",
-              pipeline->color_formats.size(), target->color_formats.size());
-  } else {
-    for (size_t i = 0; i < pipeline->color_formats.size(); ++i) {
-      if (pipeline->color_formats[i] != target->color_formats[i]) {
-        k3d_error("OpenGL backend: pipeline color format {} does not match render target at "
-                  "attachment {}",
-                  static_cast<u32>(pipeline->color_formats[i]), i);
+    if (pipeline->color_formats.size() != target->color_formats.size()) {
+      k3d_error("OpenGL backend: pipeline has {} color attachment(s), render pass has {}",
+                pipeline->color_formats.size(), target->color_formats.size());
+    } else {
+      for (size_t i = 0; i < pipeline->color_formats.size(); ++i) {
+        if (pipeline->color_formats[i] != target->color_formats[i]) {
+          k3d_error("OpenGL backend: pipeline color format {} does not match render target at "
+                    "attachment {}",
+                    static_cast<u32>(pipeline->color_formats[i]), i);
+        }
       }
     }
-  }
 
-  if (pipeline->depth_test) {
-    if (!target->depth_format) {
-      k3d_error("OpenGL backend: pipeline expects depth testing but the render target has no "
-                "depth attachment");
-    } else if (*target->depth_format != pipeline->depth_test->depth_format) {
-      k3d_warn("OpenGL backend: pipeline depth format {} does not match render target depth "
-               "format {}",
-               static_cast<u32>(pipeline->depth_test->depth_format),
-               static_cast<u32>(*target->depth_format));
+    if (pipeline->depth_test) {
+      if (!target->depth_format) {
+        k3d_error("OpenGL backend: pipeline expects depth testing but the render target has no "
+                  "depth attachment");
+      } else if (*target->depth_format != pipeline->depth_test->depth_format) {
+        k3d_warn("OpenGL backend: pipeline depth format {} does not match render target depth "
+                 "format {}",
+                 static_cast<u32>(pipeline->depth_test->depth_format),
+                 static_cast<u32>(*target->depth_format));
+      }
     }
   }
 
@@ -456,7 +454,9 @@ IRenderDevice& OpenGLContext::set_index_buffer(OptionBufferHandle buff, IndexFor
 
 IRenderDevice& OpenGLContext::set_push_constants(const void* data, size_t size) {
   K3D_UNUSED(data);
-  K3D_UNUSED(size);
+  if (size == 0) {
+    return *this;
+  }
   if (!_push_constants_warned) {
     k3d_warn("OpenGL backend: push constants are not supported by OpenGL 4.3");
     _push_constants_warned = true;
@@ -472,12 +472,6 @@ DeviceExpect<void> OpenGLContext::resize_swapchain(u32 w, u32 h) {
   _height = h;
   _back_buffer.width = w;
   _back_buffer.height = h;
-  if (!_current_viewport) {
-    _current_viewport.emplace(0.f, 0.f, static_cast<f32>(w), static_cast<f32>(h), 0.f, 1.f);
-  }
-  if (!_current_scissor) {
-    _current_scissor.emplace(0.f, 0.f, static_cast<f32>(w), static_cast<f32>(h));
-  }
   return {};
 }
 
@@ -625,7 +619,7 @@ void OpenGLContext::draw(u32 vertex_count, u32 instance_count, u32 first_vertex,
     k3d_error("OpenGL backend: draw called with a destroyed graphics pipeline");
     return;
   }
-  _bind_draw_buffers(*pipeline);
+  _bindings.bind_draw_buffers(*pipeline);
   glDrawArraysInstancedBaseInstance(
     parse_topology(pipeline->topology), static_cast<GLint>(first_vertex),
     static_cast<GLsizei>(vertex_count), static_cast<GLsizei>(instance_count), first_instance);
@@ -659,7 +653,7 @@ void OpenGLContext::draw_indexed(u32 index_count, u32 instance_count, u32 first_
     k3d_error("OpenGL backend: draw_indexed called with a destroyed graphics pipeline");
     return;
   }
-  _bind_draw_buffers(*pipeline);
+  _bindings.bind_draw_buffers(*pipeline);
   const u64 index_size = index_buffer->format == IndexFormat::U16 ? 2 : 4;
   const u64 byte_offset = index_buffer->offset + static_cast<u64>(first_index) * index_size;
   glDrawElementsInstancedBaseVertexBaseInstance(
@@ -709,7 +703,7 @@ void OpenGLContext::draw_indirect(BufferHandle arg_buff, u64 offset, u32 draw_co
     k3d_error("OpenGL backend: draw_indirect called with a destroyed graphics pipeline");
     return;
   }
-  _bind_draw_buffers(*pipeline);
+  _bindings.bind_draw_buffers(*pipeline);
 
   GLint previous = 0;
   glGetIntegerv(GL_DRAW_INDIRECT_BUFFER_BINDING, &previous);

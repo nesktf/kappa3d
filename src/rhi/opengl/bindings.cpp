@@ -8,6 +8,10 @@
 
 namespace k3d::rhi {
 
+GLBindingManager::GLBindingManager(NullRef<ILogger> logger_, const GLCapabilities& caps,
+                                   GLBufferManager& buffers, GLTextureManager& textures) :
+    logger(logger_), _caps(caps), _buffers(buffers), _textures(textures) {}
+
 DeviceExpect<BindGroupLayoutHandle>
 GLBindingManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
   Vec<BindGroupLayout> entries(desc.entries.begin(), desc.entries.end());
@@ -64,7 +68,7 @@ GLBindingManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
 
 void GLBindingManager::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
   if (auto* resource = find_layout(layout)) {
-    k3d_assert(!resource->active);
+    k3d_assert(resource->active);
     resource->active = false;
     resource->entries.clear();
   }
@@ -215,7 +219,7 @@ DeviceExpect<BindGroupHandle> GLBindingManager::create_bind_group(const BindGrou
 
 void GLBindingManager::destroy_bind_group(BindGroupHandle bind) noexcept {
   if (auto* resource = find_bind_group(bind)) {
-    k3d_assert(!resource->active);
+    k3d_assert(resource->active);
     resource->active = false;
     resource->entries.clear();
   }
@@ -462,7 +466,7 @@ void GLBindingManager::bind_index_buffer(OptionBufferHandle buff, IndexFormat fo
     k3d_error("OpenGL backend: index buffer offset is out of bounds");
     return;
   }
-  _index_buffer = IndexBufferBinding{*buff, format, offset};
+  _index_buffer.emplace(*buff, format, offset);
 }
 
 void GLBindingManager::bind_draw_buffers(const GfxPipelineResource& pipeline) {
@@ -471,11 +475,13 @@ void GLBindingManager::bind_draw_buffers(const GfxPipelineResource& pipeline) {
 
   for (u32 slot = 0; slot < _vertex_buffers.size(); ++slot) {
     const auto& binding = _vertex_buffers[slot];
-    k3d_assert(binding.buffer != BUFFER_HANDLE_NONE);
+    if (!binding.buffer) {
+      continue;
+    }
     if (slot >= static_cast<u32>(_caps->max_vertex_bindings)) {
       continue;
     }
-    const auto* buffer = _buffers->find_buffer(binding.buffer);
+    const auto* buffer = _buffers->find_buffer(*binding.buffer);
     if (!buffer) {
       k3d_error("OpenGL backend: vertex buffer was destroyed");
       continue;
@@ -489,6 +495,7 @@ void GLBindingManager::bind_draw_buffers(const GfxPipelineResource& pipeline) {
   }
 
   if (_index_buffer) {
+    k3d_assert(_index_buffer->buffer != BUFFER_HANDLE_NONE);
     const auto* buffer = _buffers->find_buffer(_index_buffer->buffer);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer ? buffer->id : 0);
   } else {
