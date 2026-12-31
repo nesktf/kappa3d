@@ -12,10 +12,6 @@ namespace k3d {
 
 class ILogger;
 
-} // namespace k3d
-
-namespace k3d::rhi {
-
 // NOTE:
 // These handles CANNOT be null, if you need nullable handles use the OptionInt typedefs.
 // Returned handles are never NONE, and handles are internally asserted != NONE before usage.
@@ -47,16 +43,6 @@ using OptionGfxPipelineHandle = OptionInt<GfxPipelineHandle, GFX_PIPELINE_HANDLE
 
 K3D_ENUM_HANDLE(ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE, u64, 0);
 using OptionComputePipelineHandle = OptionInt<ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE>;
-
-template<typename H>
-H pack_handle(u32 index, u32 gen) {
-  return static_cast<H>(static_cast<u64>(index) << 32 | static_cast<u64>(gen));
-}
-
-template<typename H>
-std::pair<u32, u32> unpack_handle(H handle) {
-  return {static_cast<u32>((handle & 0xFFFFFFFF00000000) >> 32), static_cast<u32>(handle)};
-}
 
 enum class TextureType : u8 {
   Texture2D = 0,
@@ -425,4 +411,4 @@ public:
   virtual void dispatch_compute(u32 x, u32 y, u32 z) = 0;
 };
 
-} // namespace k3d::rhi
+} // namespace k3d

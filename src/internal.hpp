@@ -1,6 +1,7 @@
 #pragma once
 
 #include "./vec.hpp"
+#include <kappa3d/core.hpp>
 #include <kappa3d/util/logger.hpp>
 
 #include <fmt/format.h>
@@ -23,5 +24,15 @@
 namespace k3d {
 
 class ILogger;
+
+template<typename H>
+H pack_handle(u32 index, u32 gen) {
+  return static_cast<H>(static_cast<u64>(index) << 32 | static_cast<u64>(gen));
+}
+
+template<typename H>
+std::pair<u32, u32> unpack_handle(H handle) {
+  return {static_cast<u32>((handle & 0xFFFFFFFF00000000) >> 32), static_cast<u32>(handle)};
+}
 
 } // namespace k3d

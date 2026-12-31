@@ -4,13 +4,13 @@
 #include "./opengl/context.hpp"
 #endif
 
-namespace k3d::rhi {
+namespace k3d {
 
 DeviceExpect<Unq<IRenderDevice>> IRenderDevice::create_device(const DeviceDesc& desc) {
   switch (desc.backend) {
     case RendererBackend::OpenGL4: {
 #if defined(KAPPA3D_ENABLE_GL)
-      auto context = OpenGLContext::create(desc);
+      auto context = rhi::OpenGLContext::create(desc);
       if (!context) {
         return unexpected(context.error());
       }
@@ -26,4 +26,4 @@ DeviceExpect<Unq<IRenderDevice>> IRenderDevice::create_device(const DeviceDesc& 
   return unexpected(DeviceError::Unsupported);
 }
 
-} // namespace k3d::rhi
+} // namespace k3d

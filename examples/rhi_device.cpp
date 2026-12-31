@@ -9,7 +9,7 @@
 #include <cstring>
 #include <vector>
 
-using namespace k3d;
+using namespace k3d::numdefs;
 
 namespace {
 
@@ -90,8 +90,8 @@ void main() {
 }
 )";
 
-auto create_shader(rhi::IRenderDevice& device, rhi::ShaderStage stage, const char* source)
-  -> rhi::DeviceExpect<rhi::ShaderHandle> {
+auto create_shader(k3d::IRenderDevice& device, k3d::ShaderStage stage, const char* source)
+  -> k3d::DeviceExpect<k3d::ShaderHandle> {
   return device.create_shader({
     .stage = stage,
     .bytecode = std::span<const u8>(reinterpret_cast<const u8*>(source), std::strlen(source)),
@@ -126,17 +126,17 @@ ran::Mat4f32 calc_transform(f32 time, f32 width, f32 height) {
   return projection * view * model;
 }
 
-int run_example(FileLogger& logger) {
-  auto display = Display::create("kappa3d - rhi device", 1280, 720, false,
-                                 RendererBackend::OpenGL4, nullptr, &logger);
+int run_example(k3d::FileLogger& logger) {
+  auto display = k3d::Display::create("kappa3d - rhi device", 1280, 720, false,
+                                      k3d::RendererBackend::OpenGL4, nullptr, &logger);
   if (!display) {
     return 1;
   }
   display->set_swap_interval(1);
 
   auto [width, height] = display->fb_size();
-  const auto device_exp = rhi::IRenderDevice::create_device({
-    .backend = RendererBackend::OpenGL4,
+  const auto device_exp = k3d::IRenderDevice::create_device({
+    .backend = k3d::RendererBackend::OpenGL4,
     .window = nullptr,
     .width = width,
     .height = height,
@@ -147,16 +147,16 @@ int run_example(FileLogger& logger) {
   }
   const auto& device = *device_exp;
 
-  const auto vertex_shader = create_shader(*device, rhi::ShaderStage::Vertex, vertex_shader_src);
+  const auto vertex_shader = create_shader(*device, k3d::ShaderStage::Vertex, vertex_shader_src);
   const auto fragment_shader =
-    create_shader(*device, rhi::ShaderStage::Fragment, fragment_shader_src);
+    create_shader(*device, k3d::ShaderStage::Fragment, fragment_shader_src);
   if (!vertex_shader || !fragment_shader) {
     return 1;
   }
 
   const auto vertex_buffer = device->create_buffer({
     .size = sizeof(cube_vertices),
-    .usage = rhi::BUFFER_USAGE_VERTEX,
+    .usage = k3d::BUFFER_USAGE_VERTEX,
     .initial_data = cube_vertices,
   });
   if (!vertex_buffer) {
@@ -165,7 +165,7 @@ int run_example(FileLogger& logger) {
 
   const auto index_buffer = device->create_buffer({
     .size = sizeof(cube_indices),
-    .usage = rhi::BUFFER_USAGE_INDEX,
+    .usage = k3d::BUFFER_USAGE_INDEX,
     .initial_data = cube_indices,
   });
   if (!index_buffer) {
@@ -176,17 +176,17 @@ int run_example(FileLogger& logger) {
   const auto texture_height = rika_texture_height();
   const auto texture_pixels = make_texture_rgba();
   const auto texture = device->create_texture({
-    .type = rhi::TextureType::Texture2D,
+    .type = k3d::TextureType::Texture2D,
     .width = texture_width,
     .height = texture_height,
-    .usage = rhi::TEXTURE_USAGE_SAMPLED | rhi::TEXTURE_USAGE_TRANSFER_DST,
-    .format = rhi::TextureFormat::RGBA8,
+    .usage = k3d::TEXTURE_USAGE_SAMPLED | k3d::TEXTURE_USAGE_TRANSFER_DST,
+    .format = k3d::TextureFormat::RGBA8,
   });
   if (!texture) {
     return 1;
   }
 
-  const rhi::TextureRegion texture_region{
+  const k3d::TextureRegion texture_region{
     .w = texture_width,
     .h = texture_height,
   };
@@ -195,12 +195,12 @@ int run_example(FileLogger& logger) {
   }
 
   const auto sampler = device->create_sampler({
-    .min_filter = rhi::SamplerFilter::Linear,
-    .mag_filter = rhi::SamplerFilter::Linear,
-    .mip_filter = rhi::SamplerFilter::Linear,
-    .address_u = rhi::SamplerWrap::Clamp,
-    .address_v = rhi::SamplerWrap::Clamp,
-    .address_w = rhi::SamplerWrap::Clamp,
+    .min_filter = k3d::SamplerFilter::Linear,
+    .mag_filter = k3d::SamplerFilter::Linear,
+    .mip_filter = k3d::SamplerFilter::Linear,
+    .address_u = k3d::SamplerWrap::Clamp,
+    .address_v = k3d::SamplerWrap::Clamp,
+    .address_w = k3d::SamplerWrap::Clamp,
   });
   if (!sampler) {
     return 1;
@@ -209,17 +209,17 @@ int run_example(FileLogger& logger) {
   static constexpr auto identity = ran::Mat4f32::identity();
   auto uniform_buffer = device->create_buffer({
     .size = sizeof(ran::Mat4f32),
-    .usage = rhi::BUFFER_USAGE_UNIFORM,
+    .usage = k3d::BUFFER_USAGE_UNIFORM,
     .initial_data = &identity,
   });
   if (!uniform_buffer) {
     return 1;
   }
 
-  static constexpr rhi::BindGroupLayout layout_entries[] = {
-    {0, rhi::BindGroupKind::UniformBuffer, rhi::SHADER_STAGE_VERTEX},
-    {1, rhi::BindGroupKind::SampledTexture, rhi::SHADER_STAGE_FRAGMENT},
-    {2, rhi::BindGroupKind::Sampler, rhi::SHADER_STAGE_FRAGMENT},
+  static constexpr k3d::BindGroupLayout layout_entries[] = {
+    {0, k3d::BindGroupKind::UniformBuffer, k3d::SHADER_STAGE_VERTEX},
+    {1, k3d::BindGroupKind::SampledTexture, k3d::SHADER_STAGE_FRAGMENT},
+    {2, k3d::BindGroupKind::Sampler, k3d::SHADER_STAGE_FRAGMENT},
   };
   const auto layout = device->create_bind_group_layout({
     .entries = layout_entries,
@@ -227,7 +227,7 @@ int run_example(FileLogger& logger) {
   if (!layout) {
     return 1;
   }
-  const rhi::BindGroup bind_group_entries[] = {
+  const k3d::BindGroup bind_group_entries[] = {
     {0, *uniform_buffer, 0, 0},
     {1, *texture, 0, 0},
     {2, *sampler, 0, 0},
@@ -240,12 +240,12 @@ int run_example(FileLogger& logger) {
     return 1;
   }
 
-  static constexpr rhi::VertexAttrib attributes[] = {
-    {0, rhi::VertexFormat::F32x3, static_cast<u32>(offsetof(Vertex, position))},
-    {1, rhi::VertexFormat::F32x2, static_cast<u32>(offsetof(Vertex, uv))},
+  static constexpr k3d::VertexAttrib attributes[] = {
+    {0, k3d::VertexFormat::F32x3, static_cast<u32>(offsetof(Vertex, position))},
+    {1, k3d::VertexFormat::F32x2, static_cast<u32>(offsetof(Vertex, uv))},
   };
-  static constexpr rhi::TextureFormat color_formats[] = {rhi::TextureFormat::RGBA8};
-  const rhi::BindGroupLayoutHandle layouts[] = {*layout};
+  static constexpr k3d::TextureFormat color_formats[] = {k3d::TextureFormat::RGBA8};
+  const k3d::BindGroupLayoutHandle layouts[] = {*layout};
   const auto pipeline = device->create_gfx_pipeline({
     .shaders =
       {
@@ -259,13 +259,13 @@ int run_example(FileLogger& logger) {
       },
     .color_formats = color_formats,
     .bind_group_layouts = layouts,
-    .topology = rhi::PrimitiveTopology::TriangleList,
-    .cull_mode = rhi::CullMode::Back,
-    .blend = rhi::BlendMode::None,
+    .topology = k3d::PrimitiveTopology::TriangleList,
+    .cull_mode = k3d::CullMode::Back,
+    .blend = k3d::BlendMode::None,
     .depth_test =
-      rhi::DepthOpts{
-        .depth_compare = rhi::CompareOp::Less,
-        .depth_format = rhi::TextureFormat::D24S8,
+      k3d::DepthOpts{
+        .depth_compare = k3d::CompareOp::Less,
+        .depth_format = k3d::TextureFormat::D24S8,
         .depth_write = true,
       },
   });
@@ -301,7 +301,7 @@ int run_example(FileLogger& logger) {
 
     if (!device->begin_render_pass({
           .target = device->current_back_buffer(),
-          .clear_color = rhi::ClearColor{0.05f, 0.05f, 0.08f, 1.f},
+          .clear_color = k3d::ClearColor{0.05f, 0.05f, 0.08f, 1.f},
           .depth = 1.f,
         })) {
       return 1;
@@ -312,7 +312,7 @@ int run_example(FileLogger& logger) {
       .set_pipeline(*pipeline)
       .set_bind_group(0, *bind_group)
       .set_vertex_buffer(0, *vertex_buffer, 0)
-      .set_index_buffer(*index_buffer, rhi::IndexFormat::U16, 0)
+      .set_index_buffer(*index_buffer, k3d::IndexFormat::U16, 0)
       .draw_indexed(cube_index_count, 1, 0, 0, 0);
 
     device->end_render_pass();
@@ -329,11 +329,11 @@ int run_example(FileLogger& logger) {
 } // namespace
 
 int main() {
-  FileLogger logger;
-  logger.set_level(LogLevel::Info);
-  if (!Display::init_library(&logger)) {
+  k3d::FileLogger logger;
+  logger.set_level(k3d::LogLevel::Info);
+  if (!k3d::Display::init_library(&logger)) {
     return 1;
   }
-  const DeferFn lib_def = Display::destroy_library;
+  const k3d::DeferFn lib_def = k3d::Display::destroy_library;
   return run_example(logger);
 }
