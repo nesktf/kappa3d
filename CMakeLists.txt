@@ -28,9 +28,22 @@ project(kappa3d VERSION ${KAPPA3D_VER} LANGUAGES C CXX)
 
 set(KAPPA3D_SOURCES
   "${KAPPA3D_SOURCE_DIR}/core.cpp"
-  "${KAPPA3D_SOURCE_DIR}/rhi/opengl.cpp"
-  "${KAPPA3D_SOURCE_DIR}/rhi/vulkan/context.cpp"
+  "${KAPPA3D_SOURCE_DIR}/logger.cpp"
+  "${KAPPA3D_SOURCE_DIR}/rhi/device.cpp"
 )
+if (KAPPA3D_ENABLE_GL)
+  list(APPEND KAPPA3D_SOURCES
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/buffer.cpp"
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/context.cpp"
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/render_target.cpp"
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/shader.cpp"
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/texture.cpp"
+    "${KAPPA3D_SOURCE_DIR}/rhi/opengl/bindings.cpp"
+  )
+endif()
+if (KAPPA3D_ENABLE_VULKAN)
+  list(APPEND KAPPA3D_SOURCES "${KAPPA3D_SOURCE_DIR}/rhi/vulkan/context.cpp")
+endif()
 list(APPEND KAPPA3D_INCLUDE ${KAPPA3D_INCLUDE_DIR})
 
 find_package(PkgConfig REQUIRED)
@@ -47,22 +60,23 @@ list(APPEND KAPPA3D_LIB_LINK ranmath::ranmath)
 if (KAPPA3D_ENABLE_VULKAN)
   # vulkan
   find_package(VulkanHeaders REQUIRED)
-  list(APPEND KAPPA3D_LIB_LINK PkgConfig::VulkanHeaders)
+  list(APPEND KAPPA3D_LIB_LINK Vulkan::Headers)
 
   # vulkan allocator
   add_subdirectory("lib/VulkanMemoryAllocator")
   list(APPEND KAPPA3D_LIB_LINK GPUOpen::VulkanMemoryAllocator)
 endif()
 
-if (KAPPA3D_ENABLE_OPENGL)
+if (KAPPA3D_ENABLE_GL)
   # glad
   if (NINTENDO_SWITCH)
     # prefer switch-glad
     find_library(GLAD_LIBRARY NAMES glad REQUIRED)
     list(APPEND KAPPA3D_LIB_LINK ${GLAD_LIBRARY})
   else()
-    list(APPEND KAPPA3D_LIB_INCLUDE "${LIB_DIR}/glad/include")
-    list(APPEND KAPPA3D_LIB_SOURCES "${LIB_DIR}/glad/src/glad.c")
+    list(APPEND KAPPA3D_LIB_INCLUDE "${KAPPA3D_LIB_DIR}/glad/include")
+    list(APPEND KAPPA3D_LIB_SOURCES "${KAPPA3D_LIB_DIR}/glad/src/glad.c")
+    list(APPEND KAPPA3D_LIB_LINK ${CMAKE_DL_LIBS})
   endif()
 endif()
 
@@ -104,7 +118,10 @@ add_library(${PROJECT_NAME} ${KAPPA3D_BUILD_TYPE})
 add_library(kappa3d::kappa3d ALIAS kappa3d)
 target_sources(${PROJECT_NAME} PRIVATE ${KAPPA3D_SOURCES} ${KAPPA3D_LIB_SOURCES})
 target_include_directories(${PROJECT_NAME} PUBLIC ${KAPPA3D_INCLUDE} ${KAPPA3D_LIB_INCLUDE})
-target_link_libraries(${PROJECT_NAME} ${KAPPA3D_LINK})
+target_link_libraries(${PROJECT_NAME} ${KAPPA3D_LIB_LINK})
+if (KAPPA3D_ENABLE_GL)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE KAPPA3D_ENABLE_GL=1)
+endif()
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
   DEBUG_POSTFIX "d"
