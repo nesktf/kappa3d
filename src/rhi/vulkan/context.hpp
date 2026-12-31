@@ -54,7 +54,8 @@ public:
   IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) override;
   IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) override;
   IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) override;
-  IRenderDevice& set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) override;
+  IRenderDevice& set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+                                  u64 offset) override;
   IRenderDevice& set_viewport(const Viewport& viewport) override;
   IRenderDevice& set_scissor(const Scissor& scissor) override;
   IRenderDevice& set_push_constants(const void* data, size_t size) override;

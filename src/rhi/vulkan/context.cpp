@@ -138,7 +138,8 @@ IRenderDevice& VulkanContext::set_vertex_buffer(u32 slot, BufferHandle buff, u64
   return *this;
 }
 
-IRenderDevice& VulkanContext::set_index_buffer(BufferHandle buff, IndexFormat format, u64 offset) {
+IRenderDevice& VulkanContext::set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+                                               u64 offset) {
   K3D_UNUSED(buff);
   K3D_UNUSED(format);
   K3D_UNUSED(offset);
