@@ -8,6 +8,12 @@
 #include <string_view>
 #include <variant>
 
+namespace k3d {
+
+class ILogger;
+
+} // namespace k3d
+
 namespace k3d::rhi {
 
 // NOTE:
@@ -335,6 +341,7 @@ struct DeviceDesc {
   u32 height = 720;
   bool vsync = true;
   bool enable_validation_layers = true;
+  NullRef<ILogger> logger = nullptr;
 };
 
 enum class DeviceError {
@@ -348,7 +355,7 @@ using DeviceExpect = Expected<T, DeviceError>;
 
 class IRenderDevice {
 public:
-  static Unq<IRenderDevice> create_device(const DeviceDesc& desc);
+  static DeviceExpect<Unq<IRenderDevice>> create_device(const DeviceDesc& desc);
 
 public:
   virtual ~IRenderDevice() = default;

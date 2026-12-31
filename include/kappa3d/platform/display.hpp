@@ -4,6 +4,8 @@
 
 namespace k3d {
 
+class ILogger;
+
 enum InputKey : u8 {
   KEY_NONE = 0,
   KEY_ESCAPE = 1,
@@ -169,12 +171,14 @@ private:
   using DisplayPtr = Unq<Impl, Deleter>;
 
 public:
-  static DisplayExpect<void> init_library();
+  static DisplayExpect<void> init_library(NullRef<ILogger> logger = nullptr);
   static void destroy_library();
   static void* proc_address_func();
 
   static DisplayExpect<Display> create(const char* title, u32 width, u32 height, bool fullscreen,
-                                       RendererBackend renderer, IDisplayListener* listener);
+                                       RendererBackend renderer,
+                                       NullRef<IDisplayListener> listener,
+                                       NullRef<ILogger> logger = nullptr);
 
 public:
   Display(create_t, DisplayPtr&& impl) noexcept : _impl(std::move(impl)) {}

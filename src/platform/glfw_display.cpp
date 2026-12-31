@@ -1,5 +1,6 @@
 #include <kappa3d/platform/display.hpp>
 
+#include "../internal.hpp"
 #include <kappa3d/util/logger.hpp>
 
 #include <GLFW/glfw3.h>
@@ -11,14 +12,14 @@ namespace k3d {
 struct Display::Impl {
   GLFWwindow* win;
   DisplayMode mode;
-  IDisplayListener* listener;
+  NullRef<IDisplayListener> listener;
   Array<bool, GAMEPAD_BUTTON_COUNT> gamepad_buttons{};
   Array<f32, GAMEPAD_AXIS_COUNT> gamepad_axes{};
   bool grabbed = false;
   bool gamepad_connected = false;
 };
 
-DisplayExpect<void> Display::init_library() {
+DisplayExpect<void> Display::init_library(NullRef<ILogger> logger) {
   if (!glfwInit()) {
     const char* err;
     glfwGetError(&err);
@@ -207,7 +208,9 @@ MouseButton map_button(int button) {
 } // namespace
 
 DisplayExpect<Display> Display::create(const char* title, u32 width, u32 height, bool fullscreen,
-                                       RendererBackend renderer, IDisplayListener* listener) {
+                                       RendererBackend renderer,
+                                       NullRef<IDisplayListener> listener,
+                                       NullRef<ILogger> logger) {
   K3D_UNUSED(renderer); // TODO: create context based on this
   auto monitor = glfwGetPrimaryMonitor();
   if (!monitor) {

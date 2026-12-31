@@ -18,10 +18,10 @@
 
 namespace k3d::rhi {
 
-GLShaderManager::GLShaderManager(const GLCapabilities& caps, GLBufferManager& buffers,
-                                 GLTextureManager& textures) :
-    _caps(caps), _buffers(buffers), _textures(textures), _shaders(), _gfx_pips(), _comp_pips(),
-    _bind_groups(), _bind_group_layouts(), _attrib_cache(), _location_cache(),
+GLShaderManager::GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps,
+                                 GLBufferManager& buffers, GLTextureManager& textures) :
+    logger(logger_), _caps(caps), _buffers(buffers), _textures(textures), _shaders(), _gfx_pips(),
+    _comp_pips(), _bind_groups(), _bind_group_layouts(), _attrib_cache(), _location_cache(),
     _bindings_set_cache() {}
 
 GLShaderManager::~GLShaderManager() {
@@ -190,7 +190,9 @@ const char* shader_stage_name(ShaderStage stage) {
   K3D_UNREACHABLE();
 }
 
-GLuint create_shader_object(const GLShaderManager::ShaderResource& shader,
+using ShaderResource = GLShaderManager::ShaderResource;
+
+GLuint create_shader_object(NullRef<ILogger> logger, const ShaderResource& shader,
                             PFN_glSpecializeShader specialize_shader) {
   const auto stage = parse_shader_stage(shader.stage);
   GLuint object = glCreateShader(stage);
@@ -254,9 +256,9 @@ std::string link_program(GLuint program) {
   return log;
 }
 
-DeviceExpect<GLuint>
-create_gfx_program(const InlineVec<const GLShaderManager::ShaderResource*, 5>& _pip_shader_cache,
-                   PFN_glSpecializeShader specialize_shader) {
+DeviceExpect<GLuint> create_gfx_program(NullRef<ILogger> logger,
+                                        const InlineVec<const ShaderResource*, 5>& shader_cache,
+                                        PFN_glSpecializeShader specialize_shader) {
   GLuint program = glCreateProgram();
   if (program == 0) {
     return unexpected(DeviceError::OutOfMemory);
@@ -270,8 +272,8 @@ create_gfx_program(const InlineVec<const GLShaderManager::ShaderResource*, 5>& _
     glDeleteProgram(program);
   };
 
-  for (const auto* shader : _pip_shader_cache) {
-    const auto object = create_shader_object(*shader, specialize_shader);
+  for (const auto* shader : shader_cache) {
+    const auto object = create_shader_object(logger, *shader, specialize_shader);
     if (object == 0) {
       return unexpected(DeviceError::InvalidArgs);
     }
@@ -379,7 +381,7 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
     }
   }
 
-  const auto program = create_gfx_program(pipeline_shaders, _caps->spirv_loader);
+  const auto program = create_gfx_program(logger, pipeline_shaders, _caps->spirv_loader);
   if (!program) {
     return unexpected(program.error());
   }
@@ -467,7 +469,7 @@ DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePi
   if (program == 0) {
     return unexpected(DeviceError::OutOfMemory);
   }
-  const auto object = create_shader_object(*shader, _caps->spirv_loader);
+  const auto object = create_shader_object(logger, *shader, _caps->spirv_loader);
   if (object == 0) {
     glDeleteProgram(program);
     return unexpected(DeviceError::InvalidArgs);

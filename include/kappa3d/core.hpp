@@ -86,6 +86,7 @@ enum class RendererBackend {
   Vulkan,
 };
 
+// Bitflag wrapper for enums
 template<typename E>
 class BitFlags {
 public:
@@ -118,13 +119,18 @@ public:
   underlying_t value;
 };
 
+// Non owning always valid reference, for usage in containers
 template<typename T>
 class Ref {
 public:
-  Ref(T& obj) noexcept : _ptr(std::addressof(obj)) {}
+  static_assert(!std::is_void_v<T>, "Can't be void");
+  static_assert(!std::is_rvalue_reference_v<T>, "Can't use rvalues");
 
 public:
-  T* get() const { return _ptr; }
+  constexpr Ref(T& obj) noexcept : _ptr(std::addressof(obj)) {}
+
+public:
+  constexpr T* get() const { return _ptr; }
 
 public:
   T& operator*() const {
@@ -139,11 +145,58 @@ public:
 
   operator T&() const { return **this; }
 
+public:
+  constexpr Ref& operator=(T& ref) noexcept {
+    _ptr = std::addressof(ref);
+    return *this;
+  }
+
 private:
   T* _ptr;
 };
 
+// Non owning nullable reference, for usage in containers and arguments (instead of raw pointers)
 template<typename T>
-using NullRef = T*;
+class NullRef {
+public:
+  static_assert(!std::is_void_v<T>, "Can't be void");
+  static_assert(!std::is_reference_v<T>, "Can't use references");
+
+public:
+  constexpr NullRef() noexcept : _ptr() {}
+  constexpr NullRef(std::nullptr_t) noexcept : _ptr() {}
+  constexpr NullRef(T* ptr) noexcept : _ptr(ptr) {}
+  constexpr NullRef(T& ref) noexcept : _ptr(std::addressof(ref)) {}
+
+public:
+  constexpr T* get() const { return _ptr; }
+
+public:
+  T& operator*() const {
+    k3d_assert(_ptr);
+    return *_ptr;
+  }
+
+  T* operator->() const {
+    k3d_assert(_ptr);
+    return _ptr;
+  }
+
+public:
+  constexpr NullRef& operator=(T& ref) noexcept {
+    _ptr = std::addressof(ref);
+    return *this;
+  }
+
+  constexpr NullRef& operator=(T* ptr) noexcept {
+    _ptr = ptr;
+    return *this;
+  }
+
+  constexpr explicit operator bool() const noexcept { return _ptr != nullptr; }
+
+private:
+  T* _ptr;
+};
 
 } // namespace k3d

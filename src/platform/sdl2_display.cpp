@@ -1,6 +1,7 @@
 #include <SDL2/SDL_keyboard.h>
 #include <kappa3d/platform/display.hpp>
 
+#include "../internal.hpp"
 #include <kappa3d/util/logger.hpp>
 
 #include <SDL2/SDL.h>
@@ -15,7 +16,7 @@ struct Display::Impl {
   SDL_GLContext gl_context;
   SDL_GameController* controller;
   DisplayMode mode;
-  IDisplayListener* listener;
+  NullRef<IDisplayListener> listener;
   f64 cursor_x = 0.0;
   f64 cursor_y = 0.0;
   u64 last_perf_counter = 0;
@@ -27,7 +28,7 @@ struct Display::Impl {
   bool touch_left_pressed = false;
 };
 
-DisplayExpect<void> Display::init_library() {
+DisplayExpect<void> Display::init_library(NullRef<ILogger> logger) {
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
   SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
   SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
@@ -65,7 +66,9 @@ SDL_GameController* connected_controller() {
 } // namespace
 
 DisplayExpect<Display> Display::create(const char* title, u32 width, u32 height, bool fullscreen,
-                                       RendererBackend renderer, IDisplayListener* listener) {
+                                       RendererBackend renderer,
+                                       NullRef<IDisplayListener> listener,
+                                       NullRef<ILogger> logger) {
   K3D_UNUSED(renderer); // TODO: create context based on this
 
   DisplayMode display_mode;

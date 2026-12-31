@@ -1,6 +1,7 @@
 #pragma once
 
 #include "./common.hpp"
+#include "../../internal.hpp"
 
 namespace k3d::rhi {
 
@@ -67,7 +68,7 @@ public:
   };
 
 public:
-  GLShaderManager(const GLCapabilities& caps, GLBufferManager& buffers,
+  GLShaderManager(NullRef<ILogger> logger_, const GLCapabilities& caps, GLBufferManager& buffers,
                   GLTextureManager& textures);
   ~GLShaderManager();
 
@@ -96,6 +97,7 @@ public:
   BindGroupResource* find_bind_group(BindGroupHandle bind) noexcept;
 
 private:
+  NullRef<ILogger> logger;
   Ref<const GLCapabilities> _caps;
   Ref<GLBufferManager> _buffers;
   Ref<GLTextureManager> _textures;
