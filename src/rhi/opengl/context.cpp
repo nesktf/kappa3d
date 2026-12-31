@@ -1,5 +1,6 @@
 #include "./context.hpp"
 
+#include "../../internal.hpp"
 #include <kappa3d/platform/display.hpp>
 #include <kappa3d/util/logger.hpp>
 
