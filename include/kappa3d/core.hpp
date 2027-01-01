@@ -2,7 +2,6 @@
 
 #include <kappa3d/macro.h>
 #include <kappa3d/util/expected.hpp>
-#include <kappa3d/util/optional.hpp>
 
 #include <array>
 #include <memory>

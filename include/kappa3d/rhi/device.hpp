@@ -1,8 +1,6 @@
 #pragma once
 
 #include <kappa3d/core.hpp>
-#include <kappa3d/util/expected.hpp>
-#include <kappa3d/util/optional.hpp>
 
 #include <span>
 #include <string_view>

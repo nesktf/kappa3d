@@ -4,10 +4,17 @@
 
 #include <concepts>
 #include <exception>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
 namespace k3d {
+
+template<typename T>
+using Option = std::optional<T>;
+
+using std::nullopt;
+using std::nullopt_t;
 
 using std::in_place;
 using std::in_place_t;
