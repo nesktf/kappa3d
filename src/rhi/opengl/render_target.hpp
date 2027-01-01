@@ -28,9 +28,9 @@ public:
   K3D_NO_MOVE(GLRenderTargetManager);
 
 public:
-  DeviceExpect<RenderTargetHandle> create_target(const RenderTargetDesc& desc);
-  void destroy_target(RenderTargetHandle target) noexcept;
-  RenderTargetResource* find_target(RenderTargetHandle handle) noexcept;
+  DeviceExpect<RenderTarget> create_target(const RenderTargetDesc& desc);
+  void destroy_target(RenderTarget target) noexcept;
+  RenderTargetResource* find_target(RenderTarget handle) noexcept;
 
 private:
   Ref<const GLCapabilities> _caps;

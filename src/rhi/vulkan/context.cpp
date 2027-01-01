@@ -1,4 +1,6 @@
 #include "./context.hpp"
+#include "../../internal.hpp"
+#include "kappa3d/rhi/device.hpp"
 
 namespace k3d::rhi {
 
@@ -14,12 +16,12 @@ RendererBackend VulkanContext::backend_type() const noexcept {
   return RendererBackend::Vulkan;
 }
 
-DeviceExpect<BufferHandle> VulkanContext::create_buffer(const BufferDesc& desc) {
+DeviceExpect<Buffer> VulkanContext::create_buffer(const BufferDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-DeviceExpect<void> VulkanContext::update_buffer(BufferHandle buff, u64 offset, const void* data,
+DeviceExpect<void> VulkanContext::update_buffer(Buffer buff, u64 offset, const void* data,
                                                 size_t data_size) {
   K3D_UNUSED(buff);
   K3D_UNUSED(offset);
@@ -28,16 +30,16 @@ DeviceExpect<void> VulkanContext::update_buffer(BufferHandle buff, u64 offset, c
   return {};
 }
 
-void VulkanContext::destroy_buffer(BufferHandle buff) noexcept {
+void VulkanContext::destroy_buffer(Buffer buff) noexcept {
   K3D_UNUSED(buff);
 }
 
-DeviceExpect<TextureHandle> VulkanContext::create_texture(const TextureDesc& desc) {
+DeviceExpect<Texture> VulkanContext::create_texture(const TextureDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-DeviceExpect<void> VulkanContext::update_texture(TextureHandle tex, const TextureRegion& region,
+DeviceExpect<void> VulkanContext::update_texture(Texture tex, const TextureRegion& region,
                                                  const void* data, u32 row_pitch) {
   K3D_UNUSED(tex);
   K3D_UNUSED(region);
@@ -46,99 +48,99 @@ DeviceExpect<void> VulkanContext::update_texture(TextureHandle tex, const Textur
   return {};
 }
 
-void VulkanContext::destroy_texture(TextureHandle tex) noexcept {
+void VulkanContext::destroy_texture(Texture tex) noexcept {
   K3D_UNUSED(tex);
 }
 
-DeviceExpect<SamplerHandle> VulkanContext::create_sampler(const SamplerDesc& desc) {
+DeviceExpect<Sampler> VulkanContext::create_sampler(const SamplerDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_sampler(SamplerHandle sampler) noexcept {
+void VulkanContext::destroy_sampler(Sampler sampler) noexcept {
   K3D_UNUSED(sampler);
 }
 
-DeviceExpect<BindGroupHandle> VulkanContext::create_bind_group(const BindGroupDesc& desc) {
+DeviceExpect<BindGroup> VulkanContext::create_bind_group(const BindGroupDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_bind_group(BindGroupHandle bind) {
+void VulkanContext::destroy_bind_group(BindGroup bind) {
   K3D_UNUSED(bind);
 }
 
-DeviceExpect<BindGroupLayoutHandle>
+DeviceExpect<BindGroupLayout>
 VulkanContext::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
+void VulkanContext::destroy_bind_group_layout(BindGroupLayout layout) noexcept {
   K3D_UNUSED(layout);
 }
 
-DeviceExpect<ShaderHandle> VulkanContext::create_shader(const ShaderDesc& desc) {
+DeviceExpect<Shader> VulkanContext::create_shader(const ShaderDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_shader(ShaderHandle shader) noexcept {
+void VulkanContext::destroy_shader(Shader shader) noexcept {
   K3D_UNUSED(shader);
 }
 
-DeviceExpect<GfxPipelineHandle> VulkanContext::create_gfx_pipeline(const GfxPipelineDesc& desc) {
+DeviceExpect<GfxPipeline> VulkanContext::create_gfx_pipeline(const GfxPipelineDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_gfx_pipeline(GfxPipelineHandle gfx) noexcept {
+void VulkanContext::destroy_gfx_pipeline(GfxPipeline gfx) noexcept {
   K3D_UNUSED(gfx);
 }
 
-DeviceExpect<ComputePipelineHandle>
+DeviceExpect<ComputePipeline>
 VulkanContext::create_compute_pipeline(const ComputePipelineDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_compute_pipeline(ComputePipelineHandle comp) noexcept {
+void VulkanContext::destroy_compute_pipeline(ComputePipeline comp) noexcept {
   K3D_UNUSED(comp);
 }
 
-DeviceExpect<RenderTargetHandle> VulkanContext::create_target(const RenderTargetDesc& desc) {
+DeviceExpect<RenderTarget> VulkanContext::create_target(const RenderTargetDesc& desc) {
   K3D_UNUSED(desc);
-  return {};
+  return unexpected(DeviceError::Unsupported);
 }
 
-void VulkanContext::destroy_target(RenderTargetHandle target) noexcept {
+void VulkanContext::destroy_target(RenderTarget target) noexcept {
   K3D_UNUSED(target);
 }
 
-IRenderDevice& VulkanContext::set_pipeline(GfxPipelineHandle gfx) {
+IRenderDevice& VulkanContext::set_pipeline(GfxPipeline gfx) {
   K3D_UNUSED(gfx);
   return *this;
 }
 
-IRenderDevice& VulkanContext::set_compute_pipeline(ComputePipelineHandle comp) {
+IRenderDevice& VulkanContext::set_compute_pipeline(ComputePipeline comp) {
   K3D_UNUSED(comp);
   return *this;
 }
 
-IRenderDevice& VulkanContext::set_bind_group(u32 slot, BindGroupHandle group) {
+IRenderDevice& VulkanContext::set_bind_group(u32 slot, BindGroup group) {
   K3D_UNUSED(slot);
   K3D_UNUSED(group);
   return *this;
 }
 
-IRenderDevice& VulkanContext::set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) {
+IRenderDevice& VulkanContext::set_vertex_buffer(u32 slot, Buffer buff, u64 offset) {
   K3D_UNUSED(slot);
   K3D_UNUSED(buff);
   K3D_UNUSED(offset);
   return *this;
 }
 
-IRenderDevice& VulkanContext::set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+IRenderDevice& VulkanContext::set_index_buffer(Option<Buffer> buff, IndexFormat format,
                                                u64 offset) {
   K3D_UNUSED(buff);
   K3D_UNUSED(format);
@@ -178,8 +180,8 @@ DeviceExpect<void> VulkanContext::end_frame() {
 
 void VulkanContext::wait_idle() {}
 
-RenderTargetHandle VulkanContext::current_back_buffer() {
-  return {};
+RenderTarget VulkanContext::current_back_buffer() {
+  return HandlePacker::pack<RHIResource::RenderTarget>(0, 0); // remove this later
 }
 
 DeviceExpect<void> VulkanContext::begin_render_pass(const RenderPassDesc& desc) {
@@ -206,7 +208,7 @@ void VulkanContext::draw_indexed(u32 index_count, u32 instance_count, u32 first_
   K3D_UNUSED(first_instance);
 }
 
-void VulkanContext::draw_indirect(BufferHandle args_buff, u64 offset, u32 draw_count, u32 stride) {
+void VulkanContext::draw_indirect(Buffer args_buff, u64 offset, u32 draw_count, u32 stride) {
   K3D_UNUSED(args_buff);
   K3D_UNUSED(offset);
   K3D_UNUSED(draw_count);

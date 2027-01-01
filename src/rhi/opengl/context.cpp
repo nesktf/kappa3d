@@ -18,7 +18,8 @@ namespace k3d::rhi {
 
 namespace {
 
-constexpr auto BACK_BUFFER_HANDLE = static_cast<RenderTargetHandle>(0xFFFFFFFFFFFFFFFFull);
+constexpr auto BACK_BUFFER_HANDLE =
+  HandlePacker::pack<RHIResource::RenderTarget>(0xFFFFFFFF, 0xFFFFFFFF);
 
 GLenum parse_topology(PrimitiveTopology topology) {
   switch (topology) {
@@ -208,88 +209,87 @@ RendererBackend OpenGLContext::backend_type() const noexcept {
   return RendererBackend::OpenGL4;
 }
 
-DeviceExpect<BufferHandle> OpenGLContext::create_buffer(const BufferDesc& desc) {
+DeviceExpect<Buffer> OpenGLContext::create_buffer(const BufferDesc& desc) {
   return _buffers.create_buffer(desc);
 }
 
-DeviceExpect<void> OpenGLContext::update_buffer(BufferHandle buff, u64 offset, const void* data,
+DeviceExpect<void> OpenGLContext::update_buffer(Buffer buff, u64 offset, const void* data,
                                                 size_t data_size) {
   return _buffers.update_buffer(buff, offset, data, data_size);
 }
 
-void OpenGLContext::destroy_buffer(BufferHandle buff) noexcept {
+void OpenGLContext::destroy_buffer(Buffer buff) noexcept {
   _buffers.destroy_buffer(buff);
 }
 
-DeviceExpect<TextureHandle> OpenGLContext::create_texture(const TextureDesc& desc) {
+DeviceExpect<Texture> OpenGLContext::create_texture(const TextureDesc& desc) {
   return _textures.create_texture(desc);
 }
 
-DeviceExpect<void> OpenGLContext::update_texture(TextureHandle tex, const TextureRegion& region,
+DeviceExpect<void> OpenGLContext::update_texture(Texture tex, const TextureRegion& region,
                                                  const void* data, u32 row_pitch) {
   return _textures.update_texture(tex, region, data, row_pitch);
 }
 
-void OpenGLContext::destroy_texture(TextureHandle tex) noexcept {
+void OpenGLContext::destroy_texture(Texture tex) noexcept {
   _textures.destroy_texture(tex);
 }
 
-DeviceExpect<SamplerHandle> OpenGLContext::create_sampler(const SamplerDesc& desc) {
+DeviceExpect<Sampler> OpenGLContext::create_sampler(const SamplerDesc& desc) {
   return _textures.create_sampler(desc);
 }
 
-void OpenGLContext::destroy_sampler(SamplerHandle sampler) noexcept {
+void OpenGLContext::destroy_sampler(Sampler sampler) noexcept {
   _textures.destroy_sampler(sampler);
 }
 
-DeviceExpect<BindGroupHandle> OpenGLContext::create_bind_group(const BindGroupDesc& desc) {
+DeviceExpect<BindGroup> OpenGLContext::create_bind_group(const BindGroupDesc& desc) {
   return _bindings.create_bind_group(desc);
 }
 
-void OpenGLContext::destroy_bind_group(BindGroupHandle bind) {
+void OpenGLContext::destroy_bind_group(BindGroup bind) {
   _bindings.destroy_bind_group(bind);
 }
 
-DeviceExpect<BindGroupLayoutHandle>
+DeviceExpect<BindGroupLayout>
 OpenGLContext::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
   return _bindings.create_bind_group_layout(desc);
 }
 
-void OpenGLContext::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
+void OpenGLContext::destroy_bind_group_layout(BindGroupLayout layout) noexcept {
   _bindings.destroy_bind_group_layout(layout);
 }
 
-DeviceExpect<ShaderHandle> OpenGLContext::create_shader(const ShaderDesc& desc) {
+DeviceExpect<Shader> OpenGLContext::create_shader(const ShaderDesc& desc) {
   return _shaders.create_shader(desc);
 }
 
-void OpenGLContext::destroy_shader(ShaderHandle shader) noexcept {
+void OpenGLContext::destroy_shader(Shader shader) noexcept {
   _shaders.destroy_shader(shader);
 }
 
-DeviceExpect<GfxPipelineHandle> OpenGLContext::create_gfx_pipeline(const GfxPipelineDesc& desc) {
+DeviceExpect<GfxPipeline> OpenGLContext::create_gfx_pipeline(const GfxPipelineDesc& desc) {
   return _shaders.create_gfx(desc);
 }
 
-void OpenGLContext::destroy_gfx_pipeline(GfxPipelineHandle gfx) noexcept {
+void OpenGLContext::destroy_gfx_pipeline(GfxPipeline gfx) noexcept {
   _shaders.destroy_gfx(gfx);
 }
 
-DeviceExpect<ComputePipelineHandle>
+DeviceExpect<ComputePipeline>
 OpenGLContext::create_compute_pipeline(const ComputePipelineDesc& desc) {
   return _shaders.create_comp(desc);
 }
 
-void OpenGLContext::destroy_compute_pipeline(ComputePipelineHandle comp) noexcept {
+void OpenGLContext::destroy_compute_pipeline(ComputePipeline comp) noexcept {
   _shaders.destroy_comp(comp);
 }
 
-DeviceExpect<RenderTargetHandle> OpenGLContext::create_target(const RenderTargetDesc& desc) {
+DeviceExpect<RenderTarget> OpenGLContext::create_target(const RenderTargetDesc& desc) {
   return _render_targets.create_target(desc);
 }
 
-void OpenGLContext::destroy_target(RenderTargetHandle target) noexcept {
-  k3d_assert(target != RENDER_TARGET_HANDLE_NONE);
+void OpenGLContext::destroy_target(RenderTarget target) noexcept {
   if (target == BACK_BUFFER_HANDLE) {
     return;
   }
@@ -299,15 +299,14 @@ void OpenGLContext::destroy_target(RenderTargetHandle target) noexcept {
   }
 }
 
-auto OpenGLContext::_find_render_target(RenderTargetHandle target) -> RenderTargetResource* {
-  k3d_assert(target != RENDER_TARGET_HANDLE_NONE);
+auto OpenGLContext::_find_render_target(RenderTarget target) -> RenderTargetResource* {
   if (target == BACK_BUFFER_HANDLE) {
     return &_back_buffer;
   }
   return _render_targets.find_target(target);
 }
 
-IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
+IRenderDevice& OpenGLContext::set_pipeline(GfxPipeline gfx) {
   const auto* pipeline = _shaders.find_gfx(gfx);
   if (!pipeline) {
     k3d_error("OpenGL backend: set_pipeline called with an invalid graphics pipeline handle");
@@ -392,7 +391,7 @@ IRenderDevice& OpenGLContext::set_pipeline(GfxPipelineHandle gfx) {
   return *this;
 }
 
-IRenderDevice& OpenGLContext::set_compute_pipeline(ComputePipelineHandle comp) {
+IRenderDevice& OpenGLContext::set_compute_pipeline(ComputePipeline comp) {
   const auto* pipeline = _shaders.find_comp(comp);
   if (!pipeline) {
     k3d_error("OpenGL backend: set_compute_pipeline called with an invalid compute pipeline");
@@ -437,17 +436,17 @@ IRenderDevice& OpenGLContext::set_scissor(const Scissor& scissor) {
 
 namespace {} // namespace
 
-IRenderDevice& OpenGLContext::set_bind_group(u32 slot, BindGroupHandle group) {
+IRenderDevice& OpenGLContext::set_bind_group(u32 slot, BindGroup group) {
   _bindings.set_bind_group(slot, group);
   return *this;
 }
 
-IRenderDevice& OpenGLContext::set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) {
+IRenderDevice& OpenGLContext::set_vertex_buffer(u32 slot, Buffer buff, u64 offset) {
   _bindings.bind_vertex_buffer(slot, buff, offset);
   return *this;
 }
 
-IRenderDevice& OpenGLContext::set_index_buffer(OptionBufferHandle buff, IndexFormat format,
+IRenderDevice& OpenGLContext::set_index_buffer(Option<Buffer> buff, IndexFormat format,
                                                u64 offset) {
   _bindings.bind_index_buffer(buff, format, offset);
   return *this;
@@ -500,7 +499,7 @@ void OpenGLContext::wait_idle() {
   glFinish();
 }
 
-RenderTargetHandle OpenGLContext::current_back_buffer() {
+RenderTarget OpenGLContext::current_back_buffer() {
   return BACK_BUFFER_HANDLE;
 }
 
@@ -664,7 +663,7 @@ void OpenGLContext::draw_indexed(u32 index_count, u32 instance_count, u32 first_
     static_cast<GLsizei>(instance_count), static_cast<GLint>(base_vertex), first_instance);
 }
 
-void OpenGLContext::draw_indirect(BufferHandle arg_buff, u64 offset, u32 draw_count, u32 stride) {
+void OpenGLContext::draw_indirect(Buffer arg_buff, u64 offset, u32 draw_count, u32 stride) {
   if (!_in_render_pass) {
     k3d_error("OpenGL backend: draw_indirect called outside of a render pass");
     return;

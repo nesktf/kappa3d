@@ -54,7 +54,7 @@ bool is_spirv(std::span<const u8> bytecode) {
 
 } // namespace
 
-DeviceExpect<ShaderHandle> GLShaderManager::create_shader(const ShaderDesc& desc) {
+DeviceExpect<Shader> GLShaderManager::create_shader(const ShaderDesc& desc) {
   if (desc.bytecode.empty() ||
       desc.bytecode.size() > static_cast<size_t>(std::numeric_limits<i32>::max())) {
     return unexpected(DeviceError::InvalidArgs);
@@ -82,23 +82,24 @@ DeviceExpect<ShaderHandle> GLShaderManager::create_shader(const ShaderDesc& desc
     const u32 idx = static_cast<u32>(_shaders.size());
     auto& shader = _shaders.emplace_back();
     init_shader(shader);
-    return pack_handle<ShaderHandle>(idx, shader.gen);
+    return HandlePacker::pack<RHIResource::Shader>(idx, shader.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_shaders.begin(), it));
     init_shader(*it);
-    return pack_handle<ShaderHandle>(idx, ++it->gen);
+    ++it->gen;
+    return HandlePacker::pack<RHIResource::Shader>(idx, it->gen);
   }
 }
 
-void GLShaderManager::destroy_shader(ShaderHandle shader) noexcept {
+void GLShaderManager::destroy_shader(Shader shader) noexcept {
   if (auto shad = find_shader(shader)) {
     k3d_assert(shad->active);
     shad->active = false;
   }
 }
 
-auto GLShaderManager::find_shader(ShaderHandle shader) noexcept -> ShaderResource* {
-  const auto [idx, gen] = unpack_handle(shader);
+auto GLShaderManager::find_shader(Shader shader) noexcept -> ShaderResource* {
+  const auto [idx, gen] = HandlePacker::unpack(shader);
   if (idx >= _shaders.size()) {
     return nullptr;
   }
@@ -296,9 +297,8 @@ DeviceExpect<GLuint> create_gfx_program(NullRef<ILogger> logger,
 
 } // namespace
 
-DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDesc& desc) {
-  const auto find_shader_type = [&](ShaderHandle handle,
-                                    ShaderStage stage) -> const ShaderResource* {
+DeviceExpect<GfxPipeline> GLShaderManager::create_gfx(const GfxPipelineDesc& desc) {
+  const auto find_shader_type = [&](Shader handle, ShaderStage stage) -> const ShaderResource* {
     const auto* shader = find_shader(handle);
     if (shader && shader->stage == stage) {
       return shader;
@@ -418,15 +418,16 @@ DeviceExpect<GfxPipelineHandle> GLShaderManager::create_gfx(const GfxPipelineDes
     const u32 idx = static_cast<u32>(_gfx_pips.size());
     auto& pipeline = _gfx_pips.emplace_back();
     init_pipeline(pipeline);
-    return pack_handle<GfxPipelineHandle>(idx, pipeline.gen);
+    return HandlePacker::pack<RHIResource::GfxPipeline>(idx, pipeline.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_gfx_pips.begin(), it));
     init_pipeline(*it);
-    return pack_handle<GfxPipelineHandle>(idx, ++it->gen);
+    ++it->gen;
+    return HandlePacker::pack<RHIResource::GfxPipeline>(idx, it->gen);
   }
 }
 
-void GLShaderManager::destroy_gfx(GfxPipelineHandle gfx) noexcept {
+void GLShaderManager::destroy_gfx(GfxPipeline gfx) noexcept {
   if (auto pip = find_gfx(gfx)) {
     k3d_assert(pip->program != 0);
     k3d_assert(pip->vao != 0);
@@ -437,8 +438,8 @@ void GLShaderManager::destroy_gfx(GfxPipelineHandle gfx) noexcept {
   }
 }
 
-auto GLShaderManager::find_gfx(GfxPipelineHandle gfx) noexcept -> GfxPipelineResource* {
-  const auto [idx, gen] = unpack_handle(gfx);
+auto GLShaderManager::find_gfx(GfxPipeline gfx) noexcept -> GfxPipelineResource* {
+  const auto [idx, gen] = HandlePacker::unpack(gfx);
   if (idx >= _gfx_pips.size()) {
     return nullptr;
   }
@@ -452,7 +453,7 @@ auto GLShaderManager::find_gfx(GfxPipelineHandle gfx) noexcept -> GfxPipelineRes
   return &gfx_pip;
 }
 
-DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePipelineDesc& desc) {
+DeviceExpect<ComputePipeline> GLShaderManager::create_comp(const ComputePipelineDesc& desc) {
   const auto* shader = find_shader(desc.compute_shader);
   if (!shader || shader->stage != ShaderStage::Compute) {
     return unexpected(DeviceError::InvalidArgs);
@@ -496,15 +497,16 @@ DeviceExpect<ComputePipelineHandle> GLShaderManager::create_comp(const ComputePi
     const u32 idx = static_cast<u32>(_comp_pips.size());
     auto& pipeline = _comp_pips.emplace_back();
     init_pipeline(pipeline);
-    return pack_handle<ComputePipelineHandle>(idx, pipeline.gen);
+    return HandlePacker::pack<RHIResource::ComputePipeline>(idx, pipeline.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_comp_pips.begin(), it));
     init_pipeline(*it);
-    return pack_handle<ComputePipelineHandle>(idx, ++it->gen);
+    ++it->gen;
+    return HandlePacker::pack<RHIResource::ComputePipeline>(idx, it->gen);
   }
 }
 
-void GLShaderManager::destroy_comp(ComputePipelineHandle comp) noexcept {
+void GLShaderManager::destroy_comp(ComputePipeline comp) noexcept {
   if (auto pip = find_comp(comp)) {
     k3d_assert(pip->program != 0);
     glDeleteProgram(pip->program);
@@ -512,8 +514,8 @@ void GLShaderManager::destroy_comp(ComputePipelineHandle comp) noexcept {
   }
 }
 
-auto GLShaderManager::find_comp(ComputePipelineHandle gfx) noexcept -> ComputePipelineResource* {
-  const auto [idx, gen] = unpack_handle(gfx);
+auto GLShaderManager::find_comp(ComputePipeline gfx) noexcept -> ComputePipelineResource* {
+  const auto [idx, gen] = HandlePacker::unpack(gfx);
   if (idx >= _comp_pips.size()) {
     return nullptr;
   }

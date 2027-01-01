@@ -12,9 +12,9 @@ GLBindingManager::GLBindingManager(NullRef<ILogger> logger_, const GLCapabilitie
                                    GLBufferManager& buffers, GLTextureManager& textures) :
     logger(logger_), _caps(caps), _buffers(buffers), _textures(textures) {}
 
-DeviceExpect<BindGroupLayoutHandle>
+DeviceExpect<BindGroupLayout>
 GLBindingManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
-  Vec<BindGroupLayout> entries(desc.entries.begin(), desc.entries.end());
+  Vec<BindGroupLayoutEntry> entries(desc.entries.begin(), desc.entries.end());
   _bindings_set_cache.clear();
   for (const auto& entry : entries) {
     if (!_bindings_set_cache.insert(entry.binding).second) {
@@ -57,16 +57,16 @@ GLBindingManager::create_bind_group_layout(const BindGroupLayoutDesc& desc) {
     const u32 idx = static_cast<u32>(_bind_group_layouts.size());
     auto& layout = _bind_group_layouts.emplace_back();
     init_layout(layout);
-    return pack_handle<BindGroupLayoutHandle>(idx, layout.gen);
+    return HandlePacker::pack<RHIResource::BindGroupLayout>(idx, layout.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_bind_group_layouts.begin(), it));
     init_layout(*it);
     ++it->gen;
-    return pack_handle<BindGroupLayoutHandle>(idx, it->gen);
+    return HandlePacker::pack<RHIResource::BindGroupLayout>(idx, it->gen);
   }
 }
 
-void GLBindingManager::destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept {
+void GLBindingManager::destroy_bind_group_layout(BindGroupLayout layout) noexcept {
   if (auto* resource = find_layout(layout)) {
     k3d_assert(resource->active);
     resource->active = false;
@@ -74,10 +74,8 @@ void GLBindingManager::destroy_bind_group_layout(BindGroupLayoutHandle layout) n
   }
 }
 
-auto GLBindingManager::find_layout(BindGroupLayoutHandle layout) noexcept
-  -> BindGroupLayoutResource* {
-  k3d_assert(layout != BIND_GROUP_LAYOUT_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(layout);
+auto GLBindingManager::find_layout(BindGroupLayout layout) noexcept -> BindGroupLayoutResource* {
+  const auto [idx, gen] = HandlePacker::unpack(layout);
   if (idx >= _bind_group_layouts.size()) {
     return nullptr;
   }
@@ -90,7 +88,7 @@ auto GLBindingManager::find_layout(BindGroupLayoutHandle layout) noexcept
 
 namespace {
 
-auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_entry,
+auto create_group_binding(const BindGroupEntry& entry, const BindGroupLayoutEntry& layout_entry,
                           GLBufferManager& buffers, GLTextureManager& textures)
   -> DeviceExpect<GLBindingManager::BindGroupBinding> {
 
@@ -100,7 +98,7 @@ auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_
     case BindGroupKind::UniformBuffer:
       [[fallthrough]];
     case BindGroupKind::StorageBuffer: {
-      const auto* buffer_handle = std::get_if<BufferHandle>(&entry.handle);
+      const auto* buffer_handle = std::get_if<Buffer>(&entry.handle);
       if (!buffer_handle) {
         break;
       }
@@ -118,7 +116,7 @@ auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_
       handle = *buffer_handle;
     } break;
     case BindGroupKind::SampledTexture: {
-      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
+      const auto* texture_handle = std::get_if<Texture>(&entry.handle);
       if (!texture_handle) {
         break;
       }
@@ -129,7 +127,7 @@ auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_
       handle = *texture_handle;
     } break;
     case BindGroupKind::StorageTexture: {
-      const auto* texture_handle = std::get_if<TextureHandle>(&entry.handle);
+      const auto* texture_handle = std::get_if<Texture>(&entry.handle);
       if (!texture_handle) {
         break;
       }
@@ -145,7 +143,7 @@ auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_
       handle = *texture_handle;
     } break;
     case BindGroupKind::Sampler: {
-      const auto* sampler_handle = std::get_if<SamplerHandle>(&entry.handle);
+      const auto* sampler_handle = std::get_if<Sampler>(&entry.handle);
       if (!sampler_handle || !textures.find_sampler(*sampler_handle)) {
         break;
       }
@@ -161,7 +159,7 @@ auto create_group_binding(const BindGroup& entry, const BindGroupLayout& layout_
 
 } // namespace
 
-DeviceExpect<BindGroupHandle> GLBindingManager::create_bind_group(const BindGroupDesc& desc) {
+DeviceExpect<BindGroup> GLBindingManager::create_bind_group(const BindGroupDesc& desc) {
   const auto* layout = find_layout(desc.layout);
   if (!layout) {
     return unexpected(DeviceError::InvalidArgs);
@@ -175,7 +173,7 @@ DeviceExpect<BindGroupHandle> GLBindingManager::create_bind_group(const BindGrou
       return unexpected(DeviceError::InvalidArgs);
     }
 
-    const auto layout_entry = [&]() -> const BindGroupLayout* {
+    const auto layout_entry = [&]() -> const BindGroupLayoutEntry* {
       for (const auto& candidate : layout->entries) {
         if (candidate.binding == entry.binding) {
           return &candidate;
@@ -208,16 +206,16 @@ DeviceExpect<BindGroupHandle> GLBindingManager::create_bind_group(const BindGrou
     const u32 idx = static_cast<u32>(_bind_groups.size());
     auto& group = _bind_groups.emplace_back();
     init_group(group);
-    return pack_handle<BindGroupHandle>(idx, group.gen);
+    return HandlePacker::pack<RHIResource::BindGroup>(idx, group.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_bind_groups.begin(), it));
     init_group(*it);
     ++it->gen;
-    return pack_handle<BindGroupHandle>(idx, it->gen);
+    return HandlePacker::pack<RHIResource::BindGroup>(idx, it->gen);
   }
 }
 
-void GLBindingManager::destroy_bind_group(BindGroupHandle bind) noexcept {
+void GLBindingManager::destroy_bind_group(BindGroup bind) noexcept {
   if (auto* resource = find_bind_group(bind)) {
     k3d_assert(resource->active);
     resource->active = false;
@@ -225,9 +223,8 @@ void GLBindingManager::destroy_bind_group(BindGroupHandle bind) noexcept {
   }
 }
 
-auto GLBindingManager::find_bind_group(BindGroupHandle bind) noexcept -> BindGroupResource* {
-  k3d_assert(bind != BIND_GROUP_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(bind);
+auto GLBindingManager::find_bind_group(BindGroup bind) noexcept -> BindGroupResource* {
+  const auto [idx, gen] = HandlePacker::unpack(bind);
   if (idx >= _bind_groups.size()) {
     return nullptr;
   }
@@ -238,7 +235,7 @@ auto GLBindingManager::find_bind_group(BindGroupHandle bind) noexcept -> BindGro
   return &resource;
 }
 
-void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
+void GLBindingManager::set_bind_group(u32 slot, BindGroup group) {
   if (slot >= MAX_BIND_GROUPS) {
     k3d_error("OpenGL backend: bind group slot {} exceeds the device limit", slot);
     return;
@@ -298,7 +295,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
       case BindGroupKind::UniformBuffer:
         [[fallthrough]];
       case BindGroupKind::StorageBuffer: {
-        const auto buffer_handle = std::get_if<BufferHandle>(&binding.handle);
+        const auto buffer_handle = std::get_if<Buffer>(&binding.handle);
         k3d_assert(buffer_handle);
         const auto buffer = _buffers->find_buffer(*buffer_handle);
         if (!buffer) {
@@ -338,7 +335,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
         applied.push_back(entry);
       } break;
       case BindGroupKind::SampledTexture: {
-        const auto texture_handle = std::get_if<TextureHandle>(&binding.handle);
+        const auto texture_handle = std::get_if<Texture>(&binding.handle);
         k3d_assert(texture_handle);
         const auto texture = _textures->find_texture(*texture_handle);
         if (!texture) {
@@ -363,7 +360,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
         _sampler_bind_cache.push_back(binding);
       } break;
       case BindGroupKind::StorageTexture: {
-        const auto texture_handle = std::get_if<TextureHandle>(&binding.handle);
+        const auto texture_handle = std::get_if<Texture>(&binding.handle);
         k3d_assert(texture_handle);
         const auto texture = _textures->find_texture(*texture_handle);
         if (!texture) {
@@ -395,7 +392,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
   for (size_t i = 0; i < _sampled_tex_cache.size(); ++i) {
     const u32 unit = _sampled_tex_cache[i]->binding;
     if (i < _sampler_bind_cache.size()) {
-      const auto sampler_handle = std::get_if<SamplerHandle>(&_sampler_bind_cache[i]->handle);
+      const auto sampler_handle = std::get_if<Sampler>(&_sampler_bind_cache[i]->handle);
       k3d_assert(sampler_handle);
       const auto sampler = _textures->find_sampler(*sampler_handle);
       if (sampler) {
@@ -415,7 +412,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
   for (size_t i = _sampled_tex_cache.size(); i < _sampler_bind_cache.size(); ++i) {
     const u32 unit = _sampler_bind_cache[i]->binding;
     k3d_assert(unit < static_cast<u32>(_caps->max_texture_units));
-    const auto* sampler_handle = std::get_if<SamplerHandle>(&_sampler_bind_cache[i]->handle);
+    const auto* sampler_handle = std::get_if<Sampler>(&_sampler_bind_cache[i]->handle);
     k3d_assert(sampler_handle);
     const auto* sampler = _textures->find_sampler(*sampler_handle);
     if (!sampler) {
@@ -431,8 +428,7 @@ void GLBindingManager::set_bind_group(u32 slot, BindGroupHandle group) {
   glActiveTexture(static_cast<GLenum>(previous_active));
 }
 
-void GLBindingManager::bind_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) {
-  k3d_assert(buff != BUFFER_HANDLE_NONE);
+void GLBindingManager::bind_vertex_buffer(u32 slot, Buffer buff, u64 offset) {
   const auto* buffer = _buffers->find_buffer(buff);
   if (!buffer) {
     k3d_error("OpenGL backend: set_vertex_buffer called with an invalid buffer handle");
@@ -452,7 +448,7 @@ void GLBindingManager::bind_vertex_buffer(u32 slot, BufferHandle buff, u64 offse
   _vertex_buffers[slot] = VertexBufferBinding{buff, offset};
 }
 
-void GLBindingManager::bind_index_buffer(OptionBufferHandle buff, IndexFormat format, u64 offset) {
+void GLBindingManager::bind_index_buffer(Option<Buffer> buff, IndexFormat format, u64 offset) {
   if (!buff) {
     _index_buffer.reset();
     return;
@@ -495,7 +491,6 @@ void GLBindingManager::bind_draw_buffers(const GfxPipelineResource& pipeline) {
   }
 
   if (_index_buffer) {
-    k3d_assert(_index_buffer->buffer != BUFFER_HANDLE_NONE);
     const auto* buffer = _buffers->find_buffer(_index_buffer->buffer);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer ? buffer->id : 0);
   } else {

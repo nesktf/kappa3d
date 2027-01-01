@@ -1,6 +1,7 @@
 #pragma once
 
 #include "./vec.hpp"
+#include "kappa3d/rhi/device.hpp"
 #include <kappa3d/core.hpp>
 #include <kappa3d/util/logger.hpp>
 
@@ -23,16 +24,23 @@
 
 namespace k3d {
 
-class ILogger;
+namespace rhi {
 
-template<typename H>
-H pack_handle(u32 index, u32 gen) {
-  return static_cast<H>(static_cast<u64>(index) << 32 | static_cast<u64>(gen));
-}
+struct HandlePacker {
+  template<RHIResource Resource>
+  static constexpr TypedRHIHandle<Resource> pack(u32 index, u32 gen) {
+    using handle_t = TypedRHIHandle<Resource>;
+    return handle_t{typename handle_t::create_t(),
+                    static_cast<u64>(index) << 32 | static_cast<u64>(gen)};
+  }
 
-template<typename H>
-std::pair<u32, u32> unpack_handle(H handle) {
-  return {static_cast<u32>((handle & 0xFFFFFFFF00000000) >> 32), static_cast<u32>(handle)};
-}
+  template<RHIResource Resource>
+  static constexpr std::pair<u32, u32> unpack(TypedRHIHandle<Resource> handle) {
+    return {static_cast<u32>((handle._value & 0xFFFFFFFF00000000) >> 32),
+            static_cast<u32>(handle._value)};
+  }
+};
+
+} // namespace rhi
 
 } // namespace k3d

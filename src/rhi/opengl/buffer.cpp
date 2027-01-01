@@ -15,7 +15,7 @@ GLBufferManager::~GLBufferManager() {
   }
 }
 
-DeviceExpect<BufferHandle> GLBufferManager::create_buffer(const BufferDesc& desc) {
+DeviceExpect<Buffer> GLBufferManager::create_buffer(const BufferDesc& desc) {
   if (desc.size == 0) {
     return unexpected(DeviceError::InvalidArgs);
   }
@@ -45,16 +45,16 @@ DeviceExpect<BufferHandle> GLBufferManager::create_buffer(const BufferDesc& desc
     const u32 idx = static_cast<u32>(_buffers.size());
     auto& buffer = _buffers.emplace_back();
     init_buffer(buffer);
-    return pack_handle<BufferHandle>(idx, buffer.gen);
+    return HandlePacker::pack<RHIResource::Buffer>(idx, buffer.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_buffers.begin(), it));
     init_buffer(*it);
     ++it->gen;
-    return pack_handle<BufferHandle>(idx, it->gen);
+    return HandlePacker::pack<RHIResource::Buffer>(idx, it->gen);
   }
 }
 
-DeviceExpect<void> GLBufferManager::update_buffer(BufferHandle buff, u64 offset, const void* data,
+DeviceExpect<void> GLBufferManager::update_buffer(Buffer buff, u64 offset, const void* data,
                                                   size_t data_size) {
   auto* buffer = find_buffer(buff);
   if (!buffer) {
@@ -76,7 +76,7 @@ DeviceExpect<void> GLBufferManager::update_buffer(BufferHandle buff, u64 offset,
   return {};
 }
 
-void GLBufferManager::destroy_buffer(BufferHandle buff) noexcept {
+void GLBufferManager::destroy_buffer(Buffer buff) noexcept {
   if (auto* buffer = find_buffer(buff)) {
     k3d_assert(buffer->id != 0);
     glDeleteBuffers(1, &buffer->id);
@@ -84,9 +84,8 @@ void GLBufferManager::destroy_buffer(BufferHandle buff) noexcept {
   }
 }
 
-auto GLBufferManager::find_buffer(BufferHandle handle) noexcept -> BufferResource* {
-  k3d_assert(handle != BUFFER_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(handle);
+auto GLBufferManager::find_buffer(Buffer handle) noexcept -> BufferResource* {
+  const auto [idx, gen] = HandlePacker::unpack(handle);
   if (idx >= _buffers.size()) {
     return nullptr;
   }

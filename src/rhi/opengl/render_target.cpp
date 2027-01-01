@@ -97,8 +97,7 @@ DeviceExpect<TargetTextures> parse_target(const RenderTargetDesc& desc,
 
 } // namespace
 
-DeviceExpect<RenderTargetHandle>
-GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
+DeviceExpect<RenderTarget> GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
   if (desc.color_attachments.size() > static_cast<size_t>(_caps->max_color_attachments)) {
     return unexpected(DeviceError::InvalidArgs);
   }
@@ -120,8 +119,7 @@ GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
 
   const auto attach_texture = [&](GLenum attachment, const TextureResource& texture) {
     if (texture.type == TextureType::Texture2D) {
-      const GLenum target =
-        texture.sample_count > 1 ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
+      const GLenum target = texture.sample_count > 1 ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, target, texture.id, 0);
     } else if (texture.type == TextureType::Cube) {
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
@@ -179,16 +177,16 @@ GLRenderTargetManager::create_target(const RenderTargetDesc& desc) {
     const u32 idx = static_cast<u32>(_targets.size());
     auto& target = _targets.emplace_back();
     init_target(target);
-    return pack_handle<RenderTargetHandle>(idx, target.gen);
+    return HandlePacker::pack<RHIResource::RenderTarget>(idx, target.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_targets.begin(), it));
     init_target(*it);
     ++it->gen;
-    return pack_handle<RenderTargetHandle>(idx, it->gen);
+    return HandlePacker::pack<RHIResource::RenderTarget>(idx, it->gen);
   }
 }
 
-void GLRenderTargetManager::destroy_target(RenderTargetHandle target) noexcept {
+void GLRenderTargetManager::destroy_target(RenderTarget target) noexcept {
   if (auto* res = find_target(target)) {
     k3d_assert(res->id != 0);
     glDeleteFramebuffers(1, &res->id);
@@ -196,10 +194,8 @@ void GLRenderTargetManager::destroy_target(RenderTargetHandle target) noexcept {
   }
 }
 
-auto GLRenderTargetManager::find_target(RenderTargetHandle handle) noexcept
-  -> RenderTargetResource* {
-  k3d_assert(handle != RENDER_TARGET_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(handle);
+auto GLRenderTargetManager::find_target(RenderTarget handle) noexcept -> RenderTargetResource* {
+  const auto [idx, gen] = HandlePacker::unpack(handle);
   if (idx >= _targets.size()) {
     return nullptr;
   }

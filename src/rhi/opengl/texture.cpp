@@ -1,4 +1,5 @@
 #include "./texture.hpp"
+#include "kappa3d/rhi/device.hpp"
 
 #include <algorithm>
 
@@ -219,7 +220,7 @@ auto scoped_binding(GLenum target) {
 
 } // namespace
 
-DeviceExpect<TextureHandle> GLTextureManager::create_texture(const TextureDesc& desc) {
+DeviceExpect<Texture> GLTextureManager::create_texture(const TextureDesc& desc) {
   if (desc.width == 0 || desc.height == 0 || desc.mip_levels == 0 || desc.sample_count == 0) {
     return unexpected(DeviceError::InvalidArgs);
   }
@@ -313,15 +314,16 @@ DeviceExpect<TextureHandle> GLTextureManager::create_texture(const TextureDesc& 
     const u32 idx = static_cast<u32>(_textures.size());
     auto& tex = _textures.emplace_back();
     init_tex(tex);
-    return pack_handle<TextureHandle>(idx, tex.gen);
+    return HandlePacker::pack<RHIResource::Texture>(idx, tex.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_textures.begin(), it));
     init_tex(*it);
-    return pack_handle<TextureHandle>(idx, ++it->gen);
+    ++it->gen;
+    return HandlePacker::pack<RHIResource::Texture>(idx, it->gen);
   }
 }
 
-void GLTextureManager::destroy_texture(TextureHandle handle) noexcept {
+void GLTextureManager::destroy_texture(Texture handle) noexcept {
   if (auto tex = find_texture(handle)) {
     k3d_assert(tex->id != 0);
     glDeleteTextures(1, &tex->id);
@@ -363,9 +365,8 @@ auto scoped_unpack() {
 
 } // namespace
 
-DeviceExpect<void> GLTextureManager::update_texture(TextureHandle handle,
-                                                    const TextureRegion& region, const void* data,
-                                                    u32 row_pitch) {
+DeviceExpect<void> GLTextureManager::update_texture(Texture handle, const TextureRegion& region,
+                                                    const void* data, u32 row_pitch) {
 
   auto* texture = find_texture(handle);
   if (!texture) {
@@ -491,9 +492,8 @@ DeviceExpect<void> GLTextureManager::update_texture(TextureHandle handle,
   return {};
 }
 
-auto GLTextureManager::find_texture(TextureHandle handle) -> TextureResource* {
-  k3d_assert(handle != TEXTURE_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(handle);
+auto GLTextureManager::find_texture(Texture handle) -> TextureResource* {
+  const auto [idx, gen] = HandlePacker::unpack(handle);
   if (idx >= _textures.size()) {
     return nullptr;
   }
@@ -506,7 +506,7 @@ auto GLTextureManager::find_texture(TextureHandle handle) -> TextureResource* {
   return &_textures[idx];
 }
 
-DeviceExpect<SamplerHandle> GLTextureManager::create_sampler(const SamplerDesc& desc) {
+DeviceExpect<Sampler> GLTextureManager::create_sampler(const SamplerDesc& desc) {
   GLuint id = 0;
   glGenSamplers(1, &id);
   if (id == 0) {
@@ -556,15 +556,16 @@ DeviceExpect<SamplerHandle> GLTextureManager::create_sampler(const SamplerDesc& 
     const u32 idx = static_cast<u32>(_samplers.size());
     auto& sampler = _samplers.emplace_back();
     sampler.id = id;
-    return pack_handle<SamplerHandle>(idx, sampler.gen);
+    return HandlePacker::pack<RHIResource::Sampler>(idx, sampler.gen);
   } else {
     const u32 idx = static_cast<u32>(std::distance(_samplers.begin(), it));
     it->id = id;
-    return pack_handle<SamplerHandle>(idx, ++it->gen);
+    ++it->gen;
+    return HandlePacker::pack<RHIResource::Sampler>(idx, it->gen);
   }
 }
 
-void GLTextureManager::destroy_sampler(SamplerHandle sampler) noexcept {
+void GLTextureManager::destroy_sampler(Sampler sampler) noexcept {
   if (auto samp = find_sampler(sampler)) {
     k3d_assert(samp->id != 0);
     glDeleteSamplers(1, &samp->id);
@@ -572,9 +573,8 @@ void GLTextureManager::destroy_sampler(SamplerHandle sampler) noexcept {
   }
 }
 
-auto GLTextureManager::find_sampler(SamplerHandle handle) -> SamplerResource* {
-  k3d_assert(handle != SAMPLER_HANDLE_NONE);
-  const auto [idx, gen] = unpack_handle(handle);
+auto GLTextureManager::find_sampler(Sampler handle) -> SamplerResource* {
+  const auto [idx, gen] = HandlePacker::unpack(handle);
   if (idx >= _samplers.size()) {
     return nullptr;
   }

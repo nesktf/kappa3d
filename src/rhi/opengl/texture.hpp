@@ -33,15 +33,15 @@ public:
   K3D_NO_MOVE(GLTextureManager);
 
 public:
-  DeviceExpect<TextureHandle> create_texture(const TextureDesc& desc);
-  void destroy_texture(TextureHandle handle) noexcept;
-  DeviceExpect<void> update_texture(TextureHandle handle, const TextureRegion& region,
-                                    const void* data, u32 row_pitch);
-  TextureResource* find_texture(TextureHandle handle);
+  DeviceExpect<Texture> create_texture(const TextureDesc& desc);
+  void destroy_texture(Texture handle) noexcept;
+  DeviceExpect<void> update_texture(Texture handle, const TextureRegion& region, const void* data,
+                                    u32 row_pitch);
+  TextureResource* find_texture(Texture handle);
 
-  DeviceExpect<SamplerHandle> create_sampler(const SamplerDesc& desc);
-  void destroy_sampler(SamplerHandle sampler) noexcept;
-  SamplerResource* find_sampler(SamplerHandle handle);
+  DeviceExpect<Sampler> create_sampler(const SamplerDesc& desc);
+  void destroy_sampler(Sampler sampler) noexcept;
+  SamplerResource* find_sampler(Sampler handle);
 
 private:
   Ref<const GLCapabilities> _caps;

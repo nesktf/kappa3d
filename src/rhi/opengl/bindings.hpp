@@ -13,12 +13,12 @@ public:
   static constexpr u32 MAX_BIND_GROUPS = 4;
 
   struct VertexBufferBinding {
-    OptionBufferHandle buffer;
+    Option<Buffer> buffer;
     u64 offset;
   };
 
   struct IndexBufferBinding {
-    BufferHandle buffer;
+    Buffer buffer;
     IndexFormat format;
     u64 offset;
   };
@@ -32,7 +32,7 @@ public:
   struct BindGroupLayoutResource {
     bool active = true;
     u32 gen = 1;
-    Vec<BindGroupLayout> entries;
+    Vec<BindGroupLayoutEntry> entries;
   };
 
   struct BindGroupBinding {
@@ -56,17 +56,17 @@ public:
                    GLTextureManager& textures);
 
 public:
-  DeviceExpect<BindGroupLayoutHandle> create_bind_group_layout(const BindGroupLayoutDesc& desc);
-  void destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept;
-  BindGroupLayoutResource* find_layout(BindGroupLayoutHandle layout) noexcept;
+  DeviceExpect<BindGroupLayout> create_bind_group_layout(const BindGroupLayoutDesc& desc);
+  void destroy_bind_group_layout(BindGroupLayout layout) noexcept;
+  BindGroupLayoutResource* find_layout(BindGroupLayout layout) noexcept;
 
-  DeviceExpect<BindGroupHandle> create_bind_group(const BindGroupDesc& desc);
-  void destroy_bind_group(BindGroupHandle bind) noexcept;
-  BindGroupResource* find_bind_group(BindGroupHandle bind) noexcept;
+  DeviceExpect<BindGroup> create_bind_group(const BindGroupDesc& desc);
+  void destroy_bind_group(BindGroup bind) noexcept;
+  BindGroupResource* find_bind_group(BindGroup bind) noexcept;
 
-  void set_bind_group(u32 slot, BindGroupHandle group);
-  void bind_vertex_buffer(u32 slot, BufferHandle buff, u64 offset);
-  void bind_index_buffer(OptionBufferHandle buff, IndexFormat format, u64 offset);
+  void set_bind_group(u32 slot, BindGroup group);
+  void bind_vertex_buffer(u32 slot, Buffer buff, u64 offset);
+  void bind_index_buffer(Option<Buffer> buff, IndexFormat format, u64 offset);
   void bind_draw_buffers(const GfxPipelineResource& pipeline);
 
   const Option<IndexBufferBinding>& index_buffer() const noexcept { return _index_buffer; }

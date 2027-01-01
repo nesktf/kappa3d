@@ -91,7 +91,7 @@ void main() {
 )";
 
 auto create_shader(k3d::IRenderDevice& device, k3d::ShaderStage stage, const char* source)
-  -> k3d::DeviceExpect<k3d::ShaderHandle> {
+  -> k3d::DeviceExpect<k3d::Shader> {
   return device.create_shader({
     .stage = stage,
     .bytecode = std::span<const u8>(reinterpret_cast<const u8*>(source), std::strlen(source)),
@@ -216,7 +216,7 @@ int run_example(k3d::FileLogger& logger) {
     return 1;
   }
 
-  static constexpr k3d::BindGroupLayout layout_entries[] = {
+  static constexpr k3d::BindGroupLayoutEntry layout_entries[] = {
     {0, k3d::BindGroupKind::UniformBuffer, k3d::SHADER_STAGE_VERTEX},
     {1, k3d::BindGroupKind::SampledTexture, k3d::SHADER_STAGE_FRAGMENT},
     {2, k3d::BindGroupKind::Sampler, k3d::SHADER_STAGE_FRAGMENT},
@@ -227,7 +227,7 @@ int run_example(k3d::FileLogger& logger) {
   if (!layout) {
     return 1;
   }
-  const k3d::BindGroup bind_group_entries[] = {
+  const k3d::BindGroupEntry bind_group_entries[] = {
     {0, *uniform_buffer, 0, 0},
     {1, *texture, 0, 0},
     {2, *sampler, 0, 0},
@@ -245,7 +245,7 @@ int run_example(k3d::FileLogger& logger) {
     {1, k3d::VertexFormat::F32x2, static_cast<u32>(offsetof(Vertex, uv))},
   };
   static constexpr k3d::TextureFormat color_formats[] = {k3d::TextureFormat::RGBA8};
-  const k3d::BindGroupLayoutHandle layouts[] = {*layout};
+  const k3d::BindGroupLayout layouts[] = {*layout};
   const auto pipeline = device->create_gfx_pipeline({
     .shaders =
       {

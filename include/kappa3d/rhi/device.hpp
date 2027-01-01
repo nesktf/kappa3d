@@ -12,37 +12,54 @@ namespace k3d {
 
 class ILogger;
 
-// NOTE:
-// These handles CANNOT be null, if you need nullable handles use the OptionInt typedefs.
-// Returned handles are never NONE, and handles are internally asserted != NONE before usage.
+namespace rhi {
 
-K3D_ENUM_HANDLE(TextureHandle, TEXTURE_HANDLE_NONE, u64, 0);
-using OptionTextureHandle = OptionInt<TextureHandle, TEXTURE_HANDLE_NONE>;
+struct HandlePacker;
 
-K3D_ENUM_HANDLE(SamplerHandle, SAMPLER_HANDLE_NONE, u64, 0);
-using OptionSamplerHandle = OptionInt<SamplerHandle, SAMPLER_HANDLE_NONE>;
+} // namespace rhi
 
-K3D_ENUM_HANDLE(BufferHandle, BUFFER_HANDLE_NONE, u64, 0);
-using OptionBufferHandle = OptionInt<BufferHandle, BUFFER_HANDLE_NONE>;
+enum class RHIResource : u64 {
+  Texture,
+  Sampler,
+  Buffer,
+  Shader,
+  BindGroup,
+  BindGroupLayout,
+  RenderTarget,
+  GfxPipeline,
+  ComputePipeline,
+};
 
-K3D_ENUM_HANDLE(ShaderHandle, SHADER_HANDLE_NONE, u64, 0);
-using OptionShaderHandle = OptionInt<ShaderHandle, SHADER_HANDLE_NONE>;
+template<RHIResource Resource>
+class TypedRHIHandle {
+private:
+  struct create_t {};
 
-K3D_ENUM_HANDLE(BindGroupHandle, BIND_GROUP_HANDLE_NONE, u64, 0);
-using OptionBindGroupHandle = OptionInt<BindGroupHandle, BIND_GROUP_HANDLE_NONE>;
+  friend rhi::HandlePacker;
 
-K3D_ENUM_HANDLE(BindGroupLayoutHandle, BIND_GROUP_LAYOUT_HANDLE_NONE, u64, 0);
-using OptionBindGroupLayoutHandle =
-  OptionInt<BindGroupLayoutHandle, BIND_GROUP_LAYOUT_HANDLE_NONE>;
+public:
+  constexpr TypedRHIHandle(create_t, u64 value) : _value(value) {}
 
-K3D_ENUM_HANDLE(RenderTargetHandle, RENDER_TARGET_HANDLE_NONE, u64, 0);
-using OptionRenderTargetHandle = OptionInt<RenderTargetHandle, RENDER_TARGET_HANDLE_NONE>;
+public:
+  static constexpr RHIResource type() noexcept { return Resource; }
 
-K3D_ENUM_HANDLE(GfxPipelineHandle, GFX_PIPELINE_HANDLE_NONE, u64, 0);
-using OptionGfxPipelineHandle = OptionInt<GfxPipelineHandle, GFX_PIPELINE_HANDLE_NONE>;
+public:
+  constexpr bool operator==(const TypedRHIHandle&) const noexcept = default;
+  constexpr auto operator<=>(const TypedRHIHandle&) const noexcept = default;
 
-K3D_ENUM_HANDLE(ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE, u64, 0);
-using OptionComputePipelineHandle = OptionInt<ComputePipelineHandle, COMPUTE_PIPELINE_HANDLE_NONE>;
+private:
+  u64 _value;
+};
+
+using Texture = TypedRHIHandle<RHIResource::Texture>;
+using Sampler = TypedRHIHandle<RHIResource::Sampler>;
+using Buffer = TypedRHIHandle<RHIResource::Buffer>;
+using Shader = TypedRHIHandle<RHIResource::Shader>;
+using BindGroup = TypedRHIHandle<RHIResource::BindGroup>;
+using BindGroupLayout = TypedRHIHandle<RHIResource::BindGroupLayout>;
+using RenderTarget = TypedRHIHandle<RHIResource::RenderTarget>;
+using GfxPipeline = TypedRHIHandle<RHIResource::GfxPipeline>;
+using ComputePipeline = TypedRHIHandle<RHIResource::ComputePipeline>;
 
 enum class TextureType : u8 {
   Texture2D = 0,
@@ -183,19 +200,19 @@ enum ShaderStageFlags : u8 {
   SHADER_STAGE_COMPUTE = 1 << 5,
 };
 
-struct BindGroupLayout {
+struct BindGroupLayoutEntry {
   u32 binding;
   BindGroupKind kind;
   BitFlags<ShaderStageFlags> visibility;
 };
 
 struct BindGroupLayoutDesc {
-  std::span<const BindGroupLayout> entries;
+  std::span<const BindGroupLayoutEntry> entries;
 };
 
-using BindVariant = std::variant<BufferHandle, TextureHandle, SamplerHandle>;
+using BindVariant = std::variant<Buffer, Texture, Sampler>;
 
-struct BindGroup {
+struct BindGroupEntry {
   u32 binding;
   BindVariant handle;
   u64 offset = 0; // for buffers
@@ -203,8 +220,8 @@ struct BindGroup {
 };
 
 struct BindGroupDesc {
-  BindGroupLayoutHandle layout;
-  std::span<const BindGroup> entries;
+  BindGroupLayout layout;
+  std::span<const BindGroupEntry> entries;
 };
 
 enum class PrimitiveTopology : u8 {
@@ -243,11 +260,11 @@ enum class IndexFormat : u8 {
 };
 
 struct GfxShaders {
-  ShaderHandle vertex;
-  ShaderHandle fragment;
-  OptionShaderHandle geometry{};
-  OptionShaderHandle tess_eval{};
-  OptionShaderHandle tess_ctrl{};
+  Shader vertex;
+  Shader fragment;
+  Option<Shader> geometry;
+  Option<Shader> tess_eval;
+  Option<Shader> tess_ctrl;
 };
 
 struct DepthOpts {
@@ -260,7 +277,7 @@ struct GfxPipelineDesc {
   GfxShaders shaders;
   VertexLayout vertex_layout;
   std::span<const TextureFormat> color_formats; // has to match the render target
-  std::span<const BindGroupLayoutHandle> bind_group_layouts;
+  std::span<const BindGroupLayout> bind_group_layouts;
   PrimitiveTopology topology = PrimitiveTopology::TriangleList;
   CullMode cull_mode = CullMode::None;
   BlendMode blend = BlendMode::None;
@@ -268,13 +285,13 @@ struct GfxPipelineDesc {
 };
 
 struct ComputePipelineDesc {
-  ShaderHandle compute_shader;
-  std::span<const BindGroupLayoutHandle> bind_group_layouts;
+  Shader compute_shader;
+  std::span<const BindGroupLayout> bind_group_layouts;
 };
 
 struct RenderTargetDesc {
-  std::span<const TextureHandle> color_attachments;
-  OptionTextureHandle depth_attachment;
+  std::span<const Texture> color_attachments;
+  Option<Texture> depth_attachment;
 };
 
 struct ClearColor {
@@ -285,7 +302,7 @@ struct ClearColor {
 };
 
 struct RenderPassDesc {
-  RenderTargetHandle target;
+  RenderTarget target;
   Option<ClearColor> clear_color{};
   Option<f32> depth{};
   Option<u8> stencil{};
@@ -349,48 +366,47 @@ public:
   virtual RendererBackend backend_type() const noexcept = 0;
 
 public:
-  virtual DeviceExpect<BufferHandle> create_buffer(const BufferDesc& desc) = 0;
-  virtual DeviceExpect<void> update_buffer(BufferHandle buff, u64 offset, const void* data,
+  virtual DeviceExpect<Buffer> create_buffer(const BufferDesc& desc) = 0;
+  virtual DeviceExpect<void> update_buffer(Buffer buff, u64 offset, const void* data,
                                            size_t data_size) = 0;
-  virtual void destroy_buffer(BufferHandle buff) noexcept = 0;
+  virtual void destroy_buffer(Buffer buff) noexcept = 0;
 
 public:
-  virtual DeviceExpect<TextureHandle> create_texture(const TextureDesc& desc) = 0;
-  virtual DeviceExpect<void> update_texture(TextureHandle tex, const TextureRegion& region,
+  virtual DeviceExpect<Texture> create_texture(const TextureDesc& desc) = 0;
+  virtual DeviceExpect<void> update_texture(Texture tex, const TextureRegion& region,
                                             const void* data, u32 row_pitch) = 0;
-  virtual void destroy_texture(TextureHandle tex) noexcept = 0;
+  virtual void destroy_texture(Texture tex) noexcept = 0;
 
 public:
-  virtual DeviceExpect<SamplerHandle> create_sampler(const SamplerDesc& desc) = 0;
-  virtual void destroy_sampler(SamplerHandle sampler) noexcept = 0;
+  virtual DeviceExpect<Sampler> create_sampler(const SamplerDesc& desc) = 0;
+  virtual void destroy_sampler(Sampler sampler) noexcept = 0;
 
 public:
-  virtual DeviceExpect<BindGroupHandle> create_bind_group(const BindGroupDesc& desc) = 0;
-  virtual void destroy_bind_group(BindGroupHandle bind) = 0;
-  virtual DeviceExpect<BindGroupLayoutHandle>
+  virtual DeviceExpect<BindGroup> create_bind_group(const BindGroupDesc& desc) = 0;
+  virtual void destroy_bind_group(BindGroup bind) = 0;
+  virtual DeviceExpect<BindGroupLayout>
   create_bind_group_layout(const BindGroupLayoutDesc& desc) = 0;
-  virtual void destroy_bind_group_layout(BindGroupLayoutHandle layout) noexcept = 0;
+  virtual void destroy_bind_group_layout(BindGroupLayout layout) noexcept = 0;
 
 public:
-  virtual DeviceExpect<ShaderHandle> create_shader(const ShaderDesc& desc) = 0;
-  virtual void destroy_shader(ShaderHandle shader) noexcept = 0;
-  virtual DeviceExpect<GfxPipelineHandle> create_gfx_pipeline(const GfxPipelineDesc& desc) = 0;
-  virtual void destroy_gfx_pipeline(GfxPipelineHandle gfx) noexcept = 0;
-  virtual DeviceExpect<ComputePipelineHandle>
+  virtual DeviceExpect<Shader> create_shader(const ShaderDesc& desc) = 0;
+  virtual void destroy_shader(Shader shader) noexcept = 0;
+  virtual DeviceExpect<GfxPipeline> create_gfx_pipeline(const GfxPipelineDesc& desc) = 0;
+  virtual void destroy_gfx_pipeline(GfxPipeline gfx) noexcept = 0;
+  virtual DeviceExpect<ComputePipeline>
   create_compute_pipeline(const ComputePipelineDesc& desc) = 0;
-  virtual void destroy_compute_pipeline(ComputePipelineHandle comp) noexcept = 0;
+  virtual void destroy_compute_pipeline(ComputePipeline comp) noexcept = 0;
 
 public:
-  virtual DeviceExpect<RenderTargetHandle> create_target(const RenderTargetDesc& desc) = 0;
-  virtual void destroy_target(RenderTargetHandle target) noexcept = 0;
+  virtual DeviceExpect<RenderTarget> create_target(const RenderTargetDesc& desc) = 0;
+  virtual void destroy_target(RenderTarget target) noexcept = 0;
 
 public:
-  virtual IRenderDevice& set_pipeline(GfxPipelineHandle gfx) = 0;
-  virtual IRenderDevice& set_compute_pipeline(ComputePipelineHandle comp) = 0;
-  virtual IRenderDevice& set_bind_group(u32 slot, BindGroupHandle group) = 0;
-  virtual IRenderDevice& set_vertex_buffer(u32 slot, BufferHandle buff, u64 offset) = 0;
-  virtual IRenderDevice& set_index_buffer(OptionBufferHandle buff, IndexFormat format,
-                                          u64 offset) = 0;
+  virtual IRenderDevice& set_pipeline(GfxPipeline gfx) = 0;
+  virtual IRenderDevice& set_compute_pipeline(ComputePipeline comp) = 0;
+  virtual IRenderDevice& set_bind_group(u32 slot, BindGroup group) = 0;
+  virtual IRenderDevice& set_vertex_buffer(u32 slot, Buffer buff, u64 offset) = 0;
+  virtual IRenderDevice& set_index_buffer(Option<Buffer> buff, IndexFormat format, u64 offset) = 0;
   virtual IRenderDevice& set_viewport(const Viewport& viewport) = 0;
   virtual IRenderDevice& set_scissor(const Scissor& scissor) = 0;
   virtual IRenderDevice& set_push_constants(const void* data, size_t size) = 0;
@@ -400,14 +416,14 @@ public:
   virtual DeviceExpect<void> begin_frame() = 0;
   virtual DeviceExpect<void> end_frame() = 0;
   virtual void wait_idle() = 0;
-  virtual RenderTargetHandle current_back_buffer() = 0;
+  virtual RenderTarget current_back_buffer() = 0;
   virtual DeviceExpect<void> begin_render_pass(const RenderPassDesc& desc) = 0;
   virtual void end_render_pass() = 0;
   virtual void draw(u32 vertex_count, u32 instance_count, u32 first_vertex,
                     u32 first_instance) = 0;
   virtual void draw_indexed(u32 index_count, u32 instance_count, u32 first_index, u32 base_vertex,
                             u32 first_instance) = 0;
-  virtual void draw_indirect(BufferHandle arg_buff, u64 offset, u32 draw_count, u32 stride) = 0;
+  virtual void draw_indirect(Buffer arg_buff, u64 offset, u32 draw_count, u32 stride) = 0;
   virtual void dispatch_compute(u32 x, u32 y, u32 z) = 0;
 };
 

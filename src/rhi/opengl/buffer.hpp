@@ -21,11 +21,10 @@ public:
   K3D_NO_MOVE(GLBufferManager);
 
 public:
-  DeviceExpect<BufferHandle> create_buffer(const BufferDesc& desc);
-  DeviceExpect<void> update_buffer(BufferHandle buff, u64 offset, const void* data,
-                                   size_t data_size);
-  void destroy_buffer(BufferHandle buff) noexcept;
-  BufferResource* find_buffer(BufferHandle handle) noexcept;
+  DeviceExpect<Buffer> create_buffer(const BufferDesc& desc);
+  DeviceExpect<void> update_buffer(Buffer buff, u64 offset, const void* data, size_t data_size);
+  void destroy_buffer(Buffer buff) noexcept;
+  BufferResource* find_buffer(Buffer handle) noexcept;
 
 private:
   Ref<const GLCapabilities> _caps;

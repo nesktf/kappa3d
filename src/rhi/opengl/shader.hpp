@@ -27,13 +27,13 @@ public:
     BlendMode blend = BlendMode::None;
     Option<DepthOpts> depth_test;
     Vec<TextureFormat> color_formats;
-    Vec<BindGroupLayoutHandle> bind_group_layouts;
+    Vec<BindGroupLayout> bind_group_layouts;
   };
 
   struct ComputePipelineResource {
     GLuint program = 0;
     u32 gen = 1;
-    Vec<BindGroupLayoutHandle> bind_group_layouts;
+    Vec<BindGroupLayout> bind_group_layouts;
   };
 
   struct MappedAttribute {
@@ -53,17 +53,17 @@ public:
   K3D_NO_MOVE(GLShaderManager);
 
 public:
-  DeviceExpect<ShaderHandle> create_shader(const ShaderDesc& desc);
-  void destroy_shader(ShaderHandle shader) noexcept;
-  ShaderResource* find_shader(ShaderHandle shader) noexcept;
+  DeviceExpect<Shader> create_shader(const ShaderDesc& desc);
+  void destroy_shader(Shader shader) noexcept;
+  ShaderResource* find_shader(Shader shader) noexcept;
 
-  DeviceExpect<GfxPipelineHandle> create_gfx(const GfxPipelineDesc& desc);
-  void destroy_gfx(GfxPipelineHandle gfx) noexcept;
-  GfxPipelineResource* find_gfx(GfxPipelineHandle gfx) noexcept;
+  DeviceExpect<GfxPipeline> create_gfx(const GfxPipelineDesc& desc);
+  void destroy_gfx(GfxPipeline gfx) noexcept;
+  GfxPipelineResource* find_gfx(GfxPipeline gfx) noexcept;
 
-  DeviceExpect<ComputePipelineHandle> create_comp(const ComputePipelineDesc& desc);
-  void destroy_comp(ComputePipelineHandle comp) noexcept;
-  ComputePipelineResource* find_comp(ComputePipelineHandle gfx) noexcept;
+  DeviceExpect<ComputePipeline> create_comp(const ComputePipelineDesc& desc);
+  void destroy_comp(ComputePipeline comp) noexcept;
+  ComputePipelineResource* find_comp(ComputePipeline gfx) noexcept;
 
 private:
   NullRef<ILogger> logger;
